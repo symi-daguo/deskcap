@@ -8,7 +8,7 @@
 |---|---|
 | macOS | 27（输入法与桌面端完整功能） |
 | Windows | 10/11 x64（仅采集，无输入法） |
-| Node.js | 22+ / pnpm |
+| Node.js | **24+**（LTS）/ pnpm 11 |
 | Rust | stable |
 | Xcode CLT | `xcode-select --install` |
 

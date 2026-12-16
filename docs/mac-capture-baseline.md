@@ -9,7 +9,7 @@ Principle: **do not replace the user’s input method**.
 |-------|--------|
 | Corrupt / unparsable lines (5 days) | **0** |
 | Trailing truncated EOF | **none** |
-| Live app | DeskCap **1.0.0** at `/Applications`, `/health` OK |
+| Live app | DeskCap **1.0.3** at `/Applications`, `/health` OK（基线采集于 1.0.0 时期） |
 | Data dir size | **≈ 45 MB** (cap 1024 MB; retention 14d) |
 | Process RSS | **≈ 57–110 MB** (+ IME ≈ 38 MB if used) |
 

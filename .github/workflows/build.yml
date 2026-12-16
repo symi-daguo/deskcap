@@ -13,7 +13,7 @@
 #
 # 签名说明：CI 默认 ad-hoc 签名（无证书），产物可自用与验证，但分发给他人时
 # 首次打开需右键「打开」。要产出 Developer ID 签名 + 公证的包，在仓库
-# Settings → Secrets 配置下面四项后重跑，workflow 会自动走签名 + 公证路径：
+# Settings → Secrets 配置下面五项后重跑，workflow 会自动走签名 + 公证路径：
 #   APPLE_CERTIFICATE_P12       (base64 的 .p12)
 #   APPLE_CERTIFICATE_PASSWORD  (.p12 密码)
 #   APPLE_ID                    (Apple ID)
@@ -63,7 +63,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -170,7 +170,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Build DeskCapIME.app
         # 无证书时脚本自动回退 ad-hoc 签名（build-and-install.sh 的 sign_one）。

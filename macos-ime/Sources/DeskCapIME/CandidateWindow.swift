@@ -46,6 +46,13 @@ final class CandidateUI {
   private var lastGoodRect: NSRect = .zero
   private var deferredWork: DispatchWorkItem?
 
+  /// 1.0.1 — 自适应探测：同一宿主连续 N 次 `firstRect(caret/marked)` 都失败后，
+  /// 直接走 `attributes(forCharacterIndex: 0)`，省掉每次按键的 2 次跨进程 IPC。
+  /// 本机日志：527 次定位全部落在 `place[attrs idx=0]`，caret/marked 从未成功。
+  /// 若 attrs 也失败 → 清零并回退完整链，不会比原来更差。
+  private var firstRectFailStreak = 0
+  private static let FIRST_RECT_SKIP_AFTER = 3
+
   // Hidden origin (tight: AppKit rejects extreme frame origins).
   private static let offscreen = NSPoint(x: -2_000, y: -2_000)
 
@@ -320,6 +327,19 @@ private func placeBelowMarkedText(
     return panel.frame.origin
   }
   let utf16 = (preedit as NSString).length
+
+  // 1.0.1 — 该宿主已连续多次不支持 firstRect → 直接 attrs[0]（与原循环首项等价）。
+  if firstRectFailStreak >= Self.FIRST_RECT_SKIP_AFTER {
+    var lineRect = NSRect.zero
+    client.attributes(forCharacterIndex: 0, lineHeightRectangle: &lineRect)
+    if let screenRect = makeScreenRect(lineRect, from: client, allowZeroWidth: true) {
+      lastGoodRect = screenRect
+      applyRect(screenRect, width: width, height: height)
+      return panel.frame.origin
+    }
+    firstRectFailStreak = 0 // attrs 也不行 → 回退完整链
+  }
+
   let charIndex = caretCharIndex(in: client, utf16: utf16)
 
   // 1. firstRect(**marked range**) — 0.6.60 提到第一位。
@@ -351,6 +371,7 @@ private func placeBelowMarkedText(
     charIndex, caretRect.origin.x, caretRect.origin.y,
     caretRect.width, caretRect.height))
   if let screenRect = makeScreenRect(caretRect, from: client, allowZeroWidth: true) {
+    firstRectFailStreak = 0
     lastGoodRect = screenRect
     applyRect(screenRect, width: width, height: height)
     IMELog.write(String(
@@ -369,6 +390,7 @@ private func placeBelowMarkedText(
     markedStart, utf16, markedRect.origin.x, markedRect.origin.y,
     markedRect.width, markedRect.height))
   if let screenRect = makeScreenRect(markedRect, from: client) {
+    firstRectFailStreak = 0
     lastGoodRect = screenRect
     applyRect(screenRect, width: width, height: height)
     IMELog.write(String(
@@ -376,6 +398,11 @@ private func placeBelowMarkedText(
       screenRect.origin.x, screenRect.origin.y, screenRect.width,
       panel.frame.origin.x, panel.frame.origin.y))
     return panel.frame.origin
+  }
+
+  // 走到这里说明 caret / marked 两个 firstRect 都没成功。
+  if firstRectFailStreak < Self.FIRST_RECT_SKIP_AFTER {
+    firstRectFailStreak += 1
   }
 
   // 2. attributes(...) — IMK 官方入口。**index 语义在 host 之间不一致**：

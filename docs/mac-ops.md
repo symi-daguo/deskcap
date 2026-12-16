@@ -1,4 +1,4 @@
-# Mac 运维与合规（DeskCap 1.0.0 + DeskCapIME 1.0.0）
+# Mac 运维与合规（DeskCap 1.0.3 + DeskCapIME 1.0.1）
 
 目标 OS：**macOS 13+**；本机 **macOS 27** 已验证。
 
@@ -20,8 +20,8 @@
 
 | 组件 | 版本 | 状态 |
 |------|------|------|
-| DeskCap.app | **1.0.0** | 菜单栏「**亖**」；全屏列表按高度填满再翻页 |
-| DeskCapIME | **1.0.0** | **1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
+| DeskCap.app | **1.0.3** | 菜单栏「**亖**」；全屏列表按高度填满再翻页 |
+| DeskCapIME | **1.0.1** | **1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
 
 ## 候选条（0.6.47）
 
@@ -269,4 +269,47 @@ grep 'ax_cooldown' ~/Library/Application\ Support/DeskCap/logs/deskcap.log
 grep -oE 'lag input_worker=[0-9]+ms' .../deskcap.log \
   | grep -oE '[0-9]+' | sort -n \
   | awk '{a[NR]=$1} END {printf "n=%d p50=%d p90=%d p99=%d max=%d\n", NR, a[int(NR*.5)], a[int(NR*.9)], a[int(NR*.99)], a[NR]}'
+```
+
+
+---
+
+## 输入路径性能：有界等待（1.0.3 / IME 1.0.1）
+
+### 问题
+
+`wechat_mac::recover_chinese_before_send` 在 `input_worker` 上同步执行 AX 读屏 + OCR
+（聊天应用的每次鼠标点击 / Enter 都会触发）。本机 30 天日志实测：
+
+```
+lag input_worker: p50=236ms  p90=767ms  p99=3010ms  max=9631ms
+超 1 秒(ERROR): 150 次
+wechat pre_send: miss 2351 / budget_exhausted 792 / ax_commit 18 / ax_deep 10
+```
+
+1.0.2 的熔断（单次 >1s → 冷却 60s）拦不住 200-900ms 的常规卡顿，
+这就是用户长期感觉「输入法经常卡顿」的直接来源。
+
+### 1.0.3 修复
+
+- `recover_chinese_before_send` 现在把工作交给常驻后台线程 `wechat-recover`，
+  `input_worker` 最多等 **150ms**；超时立即返回 `None`，走拼音 buffer。
+  后台线程继续完成本次读取，结果作废；上一次未完成时不排队（直接返回 None）。
+- 熔断保留（单次 >1s → `ax_cooldown=60s`）。
+
+### IME 侧（1.0.1）
+
+- `IMELog.write` 改异步串行队列（之前每次写日志都在调用线程 open/write/close/stat）。
+- 候选框定位自适应：`firstRect(caret/marked)` 连续失败 3 次后以后直接走
+  `attributes(forCharacterIndex: 0)`；attrs 也失败就重置并回退完整链。
+  本机日志：527 次定位全部是 `place[attrs idx=0]`，firstRect 从未成功。
+- 候选频率表仍为 2s debounce 原子写盘（非每键写）。
+
+### 验证命令
+
+```bash
+# 修复后 lag 分布（应无 >1000ms，p50 显著下降）
+grep -oE 'lag input_worker=[0-9]+ms' ~/Library/Application\ Support/DeskCap/logs/deskcap.log | grep -oE '[0-9]+' | sort -n | awk '{a[NR]=$1} END {printf "n=%d p50=%d p90=%d p99=%d max=%d\n", NR, a[int(NR*.5)], a[int(NR*.9)], a[int(NR*.99)], a[NR]}'
+# IME 是否有卡顿或异常
+grep -c 'error' ~/Library/Application\ Support/DeskCap/logs/ime.log
 ```

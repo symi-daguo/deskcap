@@ -1055,10 +1055,6 @@ impl CaptureEngine {
         Ok(format!("{n} events → {}", path.display()))
     }
 
-    pub fn import_day(&self, day: &str, content: &str) -> anyhow::Result<usize> {
-        daybook::import_day_jsonl(&self.config.read().data_dir, day, content)
-    }
-
     pub fn run_maintenance_now(&self) -> MaintenanceReport {
         let cfg = self.config.read().clone();
         let report = maintenance::run_maintenance(&cfg);

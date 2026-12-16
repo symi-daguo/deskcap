@@ -2,8 +2,13 @@
 
 Captures **committed text** (`insertText`) → `POST /ime/commit` to DeskCap.
 
-## Current (1.0.0)
+## Current (1.0.1)
 
+> **1.0.1（2026-12-16）性能修复**：
+> - `IMELog.write` 改为**异步串行队列**（之前每次日志都在输入主线程上 open/write/close/stat；候选框定位每键打 3~5 条 probe/place 日志）
+> - 候选框定位**自适应探测**：同宿主连续 3 次 `firstRect(caret/marked)` 失败后直接走 `attributes(0)`（本机 527/527 次都命中 attrs，省 2 次跨进程 IPC/键）
+> - 配合 DeskCap 1.0.3 的 `recover_chinese_before_send` 150ms 有界等待，聊天应用里输入不再被 AX 卡住
+>
 > 0.6.48 fixes（macOS 27 真机编译验证后）：
 > - **[P0]** 选中项的译词补`backgroundColor` —— 修前是「蓝底之外的白字」
 >   （对比度约 1.3:1，远低于 WCAG AA 的 4.5:1，实质读不出来）。现整块高亮，

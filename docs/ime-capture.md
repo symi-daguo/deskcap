@@ -35,7 +35,7 @@ User types in ANY app (微信/某些 Electron 编辑器/…)
 |------|--------|
 | Stop WeChat-box OCR/AX as primary | done |
 | `POST /ime/commit` | done — `capture=ime_commit` |
-| Mac IMK + **librime** | **1.0.0** `/Library/Input Methods/DeskCapIME.app`（候选跟插入点；候选译词；`ime-active` 去重） |
+| Mac IMK + **librime** | **1.0.1** `/Library/Input Methods/DeskCapIME.app`（候选跟插入点；候选译词；`ime-active` 去重） |
 | Full luna dict + OpenCC t2s | done |
 | 候选窗（`firstRect` + 蓝胶囊） | done |
 | DeskCap.app `ime-list` 维护启用列表 | done（不抢当前源） |

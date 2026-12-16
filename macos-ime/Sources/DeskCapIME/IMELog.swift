@@ -14,15 +14,24 @@ import Foundation
 /// 保留最近上下文）。写入用 `O_APPEND`，不反复重写整个文件 —— 不会磨损 SSD。
 enum IMELog {
   private static let maxBytes = 256 * 1024
-  private static let lock = NSLock()
+
+  /// 1.0.1 — 文件写入从输入主线程挪到串行后台队列。
+  ///
+  /// 之前每次 `write` 都在调用线程上 open/write/close/stat 一次；候选框定位
+  /// （`placeBelowMarkedText`）每次按键打 3~5 条 probe/place 日志，
+  /// 等于每按键 10 多次系统调用都在主线程上。改成异步后主线程只做字符串拼接。
+  /// 串行队列保证日志顺序；进程崩溃前最多丢队列里尚未落盘的几十微秒日志。
+  private static let queue = DispatchQueue(label: "deskcap.ime.log.io", qos: .utility)
 
   static var path: String {
     NSHomeDirectory() + "/Library/Application Support/DeskCap/logs/ime.log"
   }
 
   static func write(_ message: String) {
-    lock.lock()
-    defer { lock.unlock() }
+    queue.async { writeSync(message) }
+  }
+
+  private static func writeSync(_ message: String) {
 
     let dir = (path as NSString).deletingLastPathComponent
     try? FileManager.default.createDirectory(

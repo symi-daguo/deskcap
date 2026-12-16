@@ -118,7 +118,6 @@ static TAP_ENABLED: AtomicBool = AtomicBool::new(false);
 static LAST_INPUT_MS: AtomicU64 = AtomicU64::new(0);
 static KEYDOWN_COUNT: AtomicU64 = AtomicU64::new(0);
 static MOUSE_COUNT: AtomicU64 = AtomicU64::new(0);
-static LAST_KEYDOWN_MS: AtomicU64 = AtomicU64::new(0);
 static ACTIVE_TAP: Mutex<Option<usize>> = Mutex::new(None);
 static TAP_CREATED_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -152,20 +151,6 @@ pub fn is_accessibility_ok_display() -> bool {
     }
     // Only AX evidence — never infer from mouse/EventTap.
     crate::ax_text::ax_chars_captured() > 0
-}
-
-/// True when EventTap delivered a keydown recently (kept for diagnostics).
-#[allow(dead_code)]
-pub fn recent_keydown(within_secs: f64) -> bool {
-    let ms = LAST_KEYDOWN_MS.load(Ordering::SeqCst);
-    if ms == 0 {
-        return false;
-    }
-    let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(d) => d.as_millis() as u64,
-        Err(_) => return false,
-    };
-    (now.saturating_sub(ms) as f64) / 1000.0 < within_secs
 }
 
 pub fn prompt_accessibility() {
@@ -566,9 +551,6 @@ fn dispatch(etype: u32, event: CGEventRef) {
             }
             K_CG_EVENT_KEY_DOWN => {
                 KEYDOWN_COUNT.fetch_add(1, Ordering::SeqCst);
-                if let Ok(d) = SystemTime::now().duration_since(UNIX_EPOCH) {
-                    LAST_KEYDOWN_MS.store(d.as_millis() as u64, Ordering::SeqCst);
-                }
                 note_input();
                 if !eng.gate_input_fast() {
                     return;

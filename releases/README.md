@@ -21,11 +21,11 @@
 
 ## 签名状态
 
-CI **默认 ad-hoc 签名**（无证书）：
-- macOS 首次打开若被拦截 → 右键「打开」，或系统设置里点「仍要打开」
-- Windows SmartScreen 提示 → 更多信息 → 仍要运行
+- **正式 Release**：维护者仓库已配 Apple 凭据 → macOS 包为 **Developer ID 签名 + Apple 公证**，双击即装
+- **Fork / 未配 Secrets**：CI 回退 **ad-hoc 签名**（无证书）→ macOS 首次打开被拦截时右键「打开」，或系统设置里点「仍要打开」
+- Windows 安装包未签名 → SmartScreen 提示时「更多信息 → 仍要运行」
 
-维护者在仓库 Secrets 配好下面四项后，CI 自动切到 **Developer ID 签名 + Apple 公证**：
+维护者在仓库 Secrets 配好下面**五项**后，CI 自动切到 **Developer ID 签名 + Apple 公证**：
 
 ```
 APPLE_CERTIFICATE_P12       base64 编码的 .p12

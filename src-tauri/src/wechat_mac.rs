@@ -358,7 +358,64 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// 1.0.3 — 有界等待：AX/OCR 恢复搬到常驻后台线程，`input_worker` 最多等 150ms。
+///
+/// 此前（1.0.2 及之前）它在 `input_worker` 上**同步**跑：微信 AX 无响应时
+/// 一次点击/回车就能卡住输入线程数百毫秒到数秒（本机 30 天日志：
+/// `lag input_worker` p50=236ms / p99=3010ms / max=9631ms，超 1 秒 150 次）。
+/// 1.0.2 的熔断只在单次超 1 秒后冷却，拦不住 200–900ms 的常规卡顿。
+/// 汉字恢复只是 best-effort（抓不到就退回拼音 buffer），不该挡住输入线程：
+/// 现在超过预算直接返回 None，后台线程继续完成本次读取（结果作废）。
 pub fn recover_chinese_before_send() -> Option<(String, &'static str)> {
+    use std::sync::atomic::Ordering;
+    use std::sync::{mpsc, Mutex, OnceLock};
+
+    struct RecoverWorker {
+        req: mpsc::SyncSender<u64>,
+        res: Mutex<mpsc::Receiver<(u64, Option<(String, &'static str)>)>>,
+    }
+
+    const WAIT_BUDGET_MS: u64 = 150;
+    static WORKER: OnceLock<RecoverWorker> = OnceLock::new();
+    static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+    let worker = WORKER.get_or_init(|| {
+        let (req_tx, req_rx) = mpsc::sync_channel::<u64>(1);
+        let (res_tx, res_rx) = mpsc::sync_channel::<(u64, Option<(String, &'static str)>)>(1);
+        std::thread::Builder::new()
+            .name("wechat-recover".into())
+            .spawn(move || {
+                while let Ok(id) = req_rx.recv() {
+                    let out = recover_chinese_before_send_worker();
+                    // 结果槽只有 1 格：调用方已超时的话丢弃本次结果（下次会跳过它）。
+                    let _ = res_tx.try_send((id, out));
+                }
+            })
+            .expect("spawn wechat-recover");
+        RecoverWorker { req: req_tx, res: Mutex::new(res_rx) }
+    });
+
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    if worker.req.try_send(id).is_err() {
+        // 上一轮还没跑完（卡在 AX）→ 不排队，本次直接走拼音 buffer。
+        return None;
+    }
+    let rx = worker.res.lock().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(WAIT_BUDGET_MS);
+    loop {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        match rx.recv_timeout(left) {
+            Ok((rid, out)) if rid == id => return out,
+            Ok(_) => continue, // 上一轮的迟到结果，丢弃
+            Err(_) => return None,
+        }
+    }
+}
+
+fn recover_chinese_before_send_worker() -> Option<(String, &'static str)> {
     use std::sync::atomic::Ordering;
     let now = now_secs();
     if now < AX_COOLDOWN_UNTIL_SECS.load(Ordering::Relaxed) {

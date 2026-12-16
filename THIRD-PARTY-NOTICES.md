@@ -1,10 +1,11 @@
 # 第三方组件与许可声明（THIRD-PARTY NOTICES）
 
-DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）为**商业软件**，
-自有代码版权归 SYMI / 南京肆米科技有限公司所有。本项目**分发并使用**下列
-第三方开源组件；每个组件按其自身许可条款使用，本项目不对其重新授权。
+DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源项目**：
+自研代码以 **MIT License** 发布（见 `LICENSE`，版权 `DeskCap Contributors`）。
+项目**分发并使用**下列第三方开源组件；每个组件按其自身许可条款使用，
+本项目不对其重新授权。其中 Rime 数据与派生方案 YAML 为 **LGPL-3.0**（见 §2）。
 
-> 生成日期：2026-10-21 · 适用版本：DeskCap **1.0.0** / DeskCapIME **1.0.0**
+> 更新日期：2026-12-16 · 适用版本：DeskCap **1.0.3** / DeskCapIME **1.0.1**
 > 许可全文见仓库 `licenses/` 目录。
 
 ## 1. 输入法运行时（macOS）
@@ -69,7 +70,7 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）为**商业�
 
 **明确未使用**：
 - ECDICT（MIT）—— 是**英→中**词典，方向与本需求相反
-- CC-CEDICT（CC-BY-SA 4.0）—— ShareAlike 有传染性，不适合商业闭源分发
+- CC-CEDICT（CC-BY-SA 4.0）—— ShareAlike 传染性，与本项目 MIT 发布口径不兼容，未采用
 
 重新生成：`python3 macos-ime/scripts/gen-glossary.py --unihan <Unihan_Readings.txt>`
 
@@ -77,10 +78,10 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）为**商业�
 
 | 组件 | 版本 | 许可 | 用途 |
 |------|------|------|------|
-| [Tauri](https://github.com/tauri-apps/tauri) | 2.12 | MIT / Apache-2.0（双许可） | 应用外壳、打包 |
-| [React](https://github.com/facebook/react) | 19.3 | MIT | 工作台 UI |
-| [react-day-picker](https://github.com/gpbl/react-day-picker) | 10.0.2 | MIT | 日期选择面板 |
-| [vis-timeline](https://github.com/visjs/vis-timeline) | 8.5.4 | MIT / Apache-2.0 | 24h 时间轴 |
+| [Tauri](https://github.com/tauri-apps/tauri) | 2.13.1 | MIT / Apache-2.0（双许可） | 应用外壳、打包 |
+| [React](https://github.com/facebook/react) | 19.3.1 | MIT | 工作台 UI |
+| [react-day-picker](https://github.com/gpbl/react-day-picker) | 10.0.3 | MIT | 日期选择面板 |
+| [vis-timeline](https://github.com/visjs/vis-timeline) | 8.6.0 | MIT / Apache-2.0 | 24h 时间轴 |
 | [date-fns](https://github.com/date-fns/date-fns) | 4.4.0 | MIT | 时间处理 |
 | Rust crates | 见 `src-tauri/Cargo.lock` | 见各 crate `license` 字段 | 采集/存储/HTTP |
 
@@ -89,7 +90,7 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）为**商业�
 
 ## 4. 明确未使用的组件
 
-- **无** GPL / AGPL 代码或数据
+- 自研代码**无** GPL / AGPL；Rime 数据与派生 YAML 为 **LGPL-3.0**（已按 LGPL 条款随附许可全文，见 §2）
 - **无** 收费 SDK / 需授权密钥的第三方服务
 - **无** Google Fonts / CDN 资源（UI 仅用系统字体）
 - **无** `IMKCandidates`（系统类，非第三方）
