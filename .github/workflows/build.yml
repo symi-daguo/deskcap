@@ -94,6 +94,10 @@ jobs:
           security create-keychain -p actions build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p actions build.keychain
+          # 新建 keychain 默认 5 分钟无操作自动上锁：cargo 冷编译超过 5 分钟后
+          # codesign 取私钥会弹 GUI 解锁框，在 CI 里无人可点 → 永久挂起直到 6h 超时
+          # （v1.0.2 / v1.0.3 的 macOS job 卡死的根因）。关掉自动上锁。
+          security set-keychain-settings -lut 21600 build.keychain
           security import /tmp/cert.p12 -k build.keychain \
             -P "$APPLE_CERTIFICATE_PASSWORD" \
             -T /usr/bin/codesign
