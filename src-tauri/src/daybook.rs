@@ -349,45 +349,6 @@ pub fn list_days(data_dir: &Path) -> Vec<String> {
     days
 }
 
-/// Copy day ledger to exports/ for agent backup / offline handoff. Returns path.
-
-pub fn export_day(data_dir: &Path, day: &str) -> anyhow::Result<PathBuf> {
-    flush_if_today(day);
-    let src = days_dir(data_dir).join(format!("{day}.jsonl"));
-    if !src.exists() {
-        anyhow::bail!("no day ledger for {day}");
-    }
-    let dir = exports_dir(data_dir);
-    fs::create_dir_all(&dir)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
-    }
-    let stamp = Local::now().format("%H%M%S");
-    let dest = dir.join(format!("deskcap-{day}-{stamp}.jsonl"));
-    fs::copy(&src, &dest)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&dest, fs::Permissions::from_mode(0o600));
-    }
-    Ok(dest)
-}
-
-/// Append-import JSONL lines into a day file. Never overwrites existing lines.
-/// Returns number of knowledge events imported.
-
-pub fn export_day_range(
-    data_dir: &Path,
-    day: &str,
-    start_hhmm: Option<&str>,
-    end_hhmm: Option<&str>,
-) -> anyhow::Result<PathBuf> {
-    let (path, _n) = export_day_range_counted(data_dir, day, start_hhmm, end_hhmm)?;
-    Ok(path)
-}
-
 pub fn export_day_range_counted(
     data_dir: &Path,
     day: &str,
@@ -465,42 +426,6 @@ pub fn export_day_range_counted(
 /// 关键点是**不含 `/` 与 `.`** —— 这挡住了把 `day` 拼进路径时的目录穿越。
 fn is_valid_day(day: &str) -> bool {
     day.len() == 10 && day.chars().all(|c| c.is_ascii_digit() || c == '-')
-}
-
-pub fn import_day_jsonl(data_dir: &Path, day: &str, content: &str) -> anyhow::Result<usize> {
-    if !is_valid_day(day) {
-        anyhow::bail!("invalid day (expect YYYY-MM-DD)");
-    }
-    // Drain in-memory buffer first — clearing SINK without flush would drop lines.
-    flush();
-    let dir = days_dir(data_dir);
-    fs::create_dir_all(&dir)?;
-    let path = dir.join(format!("{day}.jsonl"));
-    let mut n = 0usize;
-    let mut f = OpenOptions::new().create(true).append(true).open(&path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-    }
-    for line in content.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(ev) = serde_json::from_str::<CaptureEvent>(line) else {
-            continue;
-        };
-        if !is_knowledge_event(&ev) {
-            continue;
-        }
-        writeln!(f, "{}", serde_json::to_string(&ev)?)?;
-        n += 1;
-    }
-    f.flush()?;
-    // Drop sink so next append re-opens (avoids two writers on same file).
-    *SINK.lock() = None;
-    Ok(n)
 }
 
 fn hhmm_to_wall_ts(day: &str, hhmm: &str) -> anyhow::Result<f64> {
@@ -595,34 +520,6 @@ mod tests {
         }
         assert_eq!(n, 20);
 
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn import_flushes_before_clearing_sink() {
-        let _lock = TEST_LOCK.lock();
-        let dir = std::env::temp_dir().join(format!("deskcap-import-{}", std::process::id()));
-        let data = dir.join("sessions");
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&data).unwrap();
-        *SINK.lock() = None;
-
-        append_event(&data, &sample_typing("buffered"));
-        // Still in BufWriter — import must flush first.
-        let day = Local::now().format("%Y-%m-%d").to_string();
-        let n = import_day_jsonl(
-            &data,
-            &day,
-            &serde_json::to_string(&sample_typing("imported")).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(n, 1);
-
-        let path = days_dir(&data).join(format!("{day}.jsonl"));
-        let raw = fs::read_to_string(&path).unwrap();
-        assert!(raw.contains("buffered"), "pre-import buffer must not be lost");
-        assert!(raw.contains("imported"));
-        *SINK.lock() = None;
         let _ = fs::remove_dir_all(&dir);
     }
 }

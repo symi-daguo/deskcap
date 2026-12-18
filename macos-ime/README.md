@@ -2,7 +2,11 @@
 
 Captures **committed text** (`insertText`) → `POST /ime/commit` to DeskCap.
 
-## Current (1.0.1)
+## Current (1.0.2)
+
+> **1.0.2（2026-12-18，随 DeskCap 1.0.4）**：版本号与 `Info.plist`（1.0.2 / build 3）对齐发布；
+> 输入法代码无行为改动。配套的 DeskCap 侧修复：`ime_keepalive` 改 `defaults read` 快路径
+> （列表已在时不再每 90s 起 python3）、OCR 临时截图 `0600`、`wechat-recover` 线程 panic 兜底。
 
 > **1.0.1（2026-12-16）性能修复**：
 > - `IMELog.write` 改为**异步串行队列**（之前每次日志都在输入主线程上 open/write/close/stat；候选框定位每键打 3~5 条 probe/place 日志）

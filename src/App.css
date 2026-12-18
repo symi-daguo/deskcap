@@ -1171,3 +1171,61 @@ textarea {
   border-radius: 50%;
   background: var(--ok, #16a34a);
 }
+
+/* —— 1.0.4 交互手感：轻量过渡 + 键盘焦点 + 减少动效偏好 —— */
+.ctl,
+.tabs button,
+.btn,
+.day,
+.nvr-list li,
+.feed li {
+  transition: background-color 0.16s ease, border-color 0.16s ease,
+    color 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+}
+.ctl:active:not(:disabled),
+.btn:active:not(:disabled),
+.day:active {
+  transform: translateY(0.5px);
+}
+.btn.ghost:hover,
+.ctl:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ctl:focus-visible,
+.tabs button:focus-visible,
+.btn:focus-visible,
+.day:focus-visible,
+.feed-pager button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .ctl:active:not(:disabled),
+  .btn:active:not(:disabled),
+  .day:active {
+    transform: none;
+  }
+}

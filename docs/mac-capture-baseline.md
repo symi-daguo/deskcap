@@ -9,11 +9,11 @@ Principle: **do not replace the user’s input method**.
 |-------|--------|
 | Corrupt / unparsable lines (5 days) | **0** |
 | Trailing truncated EOF | **none** |
-| Live app | DeskCap **1.0.3** at `/Applications`, `/health` OK（基线采集于 1.0.0 时期） |
+| Live app | DeskCap **1.0.4** at `/Applications`, `/health` OK（基线采集于 1.0.0 时期） |
 | Data dir size | **≈ 45 MB** (cap 1024 MB; retention 14d) |
 | Process RSS | **≈ 57–110 MB** (+ IME ≈ 38 MB if used) |
 
-Write path: buffered flush (~0.4–0.5s); flush on stop / quit / Agent read of today; import flushes before clearing sink; write errors logged + sink reopen. `kill -9` may still drop the last unflushed batch (no per-event fsync). Maintenance every 30 min enforces retention + `max_disk_mb`.
+Write path: buffered flush (~0.4–0.5s); flush on stop / quit / Agent read of today; import flushes before clearing sink; write errors logged + sink reopen. `kill -9` may still drop the last unflushed batch (no per-event fsync). Maintenance: single scheduler in `engine::bootstrap` (`deskcap-maint`, 1.0.4) — first run 60s after startup, then every 6h; enforces `retention_days` + `max_disk_mb` (log grep `maintenance auto:`).
 
 ## Typing: CJK vs Latin-ish by app (2026-09-12 full day)
 

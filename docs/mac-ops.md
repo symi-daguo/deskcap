@@ -1,4 +1,4 @@
-# Mac 运维与合规（DeskCap 1.0.3 + DeskCapIME 1.0.1）
+# Mac 运维与合规（DeskCap 1.0.4 + DeskCapIME 1.0.2）
 
 目标 OS：**macOS 13+**；本机 **macOS 27** 已验证。
 
@@ -20,8 +20,8 @@
 
 | 组件 | 版本 | 状态 |
 |------|------|------|
-| DeskCap.app | **1.0.3** | 菜单栏「**亖**」；全屏列表按高度填满再翻页 |
-| DeskCapIME | **1.0.1** | **1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
+| DeskCap.app | **1.0.4** | 菜单栏「**亖**」；全屏列表按高度填满再翻页 |
+| DeskCapIME | **1.0.2** | **1.0.2**：随 DeskCap 1.0.4 发布（代码无音效/内存回归；`Info.plist` 1.0.2 build 3）。**1.0.1**：`IMELog.write` 异步串行队列 + 候选框定位自适应（连续 3 次 `firstRect` 失败改走 `attributes(0)`）。**1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
 
 ## 候选条（0.6.47）
 
@@ -313,3 +313,70 @@ grep -oE 'lag input_worker=[0-9]+ms' ~/Library/Application\ Support/DeskCap/logs
 # IME 是否有卡顿或异常
 grep -c 'error' ~/Library/Application\ Support/DeskCap/logs/ime.log
 ```
+
+---
+
+## 1.0.4 审查修复与 2026-12 上游对标（2026-12-18）
+
+### 修复
+
+| # | 问题 | 根因（实测） | 修复 |
+|---|------|--------------|------|
+| 1 | 维护/备份重复执行、每 30 分钟全量扫盘 | `engine::bootstrap` 的 `deskcap-maint`（启动 5s + 每 30 分钟 `run_maintenance`）与 `lib.rs` setup 的线程（60s + 每 6 小时）并存 | 唯一调度：`engine::bootstrap` 的 `deskcap-maint`，启动 60s 首跑、之后每 6h，日志仍 `maintenance auto:` |
+| 2 | 超限清理 O(n²) 扫盘 | `maintenance::run_maintenance` 每删一个目录就重新递归 `dir_size` 全部 sessions + days | 总量只算一次，删除后从累计值扣减 |
+| 3 | `/status` 每 2.5s 两次 `proc_pid_rusage` + 两次 UDP 探测 | 当前/峰值各调一次；`agent_api_urls` 与 `agent_api_lan_ip` 各建一次 socket | `meminfo::phys_footprint_mb_and_peak()` 单次 syscall；`netinfo::primary_lan_ipv4()` 30s 缓存 |
+| 4 | `wechat-recover` 常驻线程 panic 后永久降级 | 线程内全裸 AX FFI；panic 后线程退出，1 格缓冲填满后 `try_send` 恒失败；`std::Mutex` 还可能把 panic 传给 `input_worker` | worker 内 `catch_unwind`，结果槽改 `parking_lot::Mutex`（不会毒化） |
+| 5 | 微信 OCR 临时截图权限 0644 | `cropped.save(&path)` 走默认 umask，文件在共享 `/tmp`，同机其他用户可读聊天画面 | `OpenOptions::create_new(true).mode(0o600)` + 文件名带 pid；用完即删（成功/失败都删） |
+| 6 | release 二进制编入构建机路径 | ① `wechat_mac.rs` 无条件 `env!("CARGO_MANIFEST_DIR")`；② `build.rs` 的 `cargo:rustc-env=DESKCAP_WECHAT_OCR=<绝对路径>` 被 `option_env!` 编进二进制（`strings` 实测含 `/Volumes/.../target/macos-helpers/...`） | ① 仅 `#[cfg(debug_assertions)]` 保留源码目录回退；② 删除 rustc-env 注入，改为运行时从 exe 同目录 / 相对 `target/macos-helpers` 查找；`strings` 验证不再含仓库绝对路径（残留 1 处来自第三方 `appkit-nsworkspace-bindings` 的 `file!()` 编译路径；CI 构建为 runner 路径，不含个人路径） |
+| 7 | 每 90s 起一次 python3（解释器启动 + plist 解析），结果几乎总是 skip | `ime_keepalive::ensure_ime_listed` 无条件跑脚本 | 先 `/usr/bin/defaults read com.apple.HIToolbox AppleEnabledInputSources` 查 Bundle ID（几 ms），缺失才跑修复脚本 |
+| 8 | 前端版本号闪现旧值 `1.0.19` | `useState("1.0.19")` 占位 | 初始空串，加载前显示 `…` |
+| 9 | 交互无过渡/无键盘焦点样式 | CSS 只有 hover 颜色突变 | 按钮/页签/日期/列表 0.16s 过渡、`:focus-visible` 描边、细滚动条、`prefers-reduced-motion` 关闭动效 |
+| 10 | 编译警告 / 死代码 | `cargo check` 7 条 warning：`icon_as_template` 已弃用（且重复调用两次）；`daybook::export_day`/`export_day_range`/`import_day_jsonl`、`Engine::export_day` 无调用方；Linux-only 字段在 macOS 触发 never-read | 改用 `icon_templated`；删除死函数与对应测试；Linux-only 字段加 `#[cfg(...)]`；`cargo check` **0 warnings**，`cargo test` **34 passed** |
+
+### 依赖核对（2026-12-18，npm view / crates.io 实测）
+
+| 包 | 本仓 | 最新稳定 | 结论 |
+|----|------|----------|------|
+| typescript | **7.1.2** | 7.1.2 | ✅ 本轮升（was 7.0.2） |
+| @tauri-apps/api / cli | 2.13.0 / 2.13.1 | 同 | ✅ 最新 |
+| react / react-dom | 19.3.1 | 19.3.1 | ✅ 最新 |
+| vite / @vitejs/plugin-react | 8.4.4 / 6.3.1 | 同 | ✅ 最新 |
+| vis-timeline / vis-data / date-fns / react-day-picker | 8.6.0 / 8.0.6 / 4.4.0 / 10.0.3 | 同 | ✅ 最新 |
+| tauri / tauri-build | 2.13.1 / 2.8.1 | 2.13.1 / 2.8.1 | ✅ 最新 |
+| tauri-plugin-autostart / single-instance | 2.7.0 / 2.5.5 | 同 | ✅ 最新 |
+| xcap / axum / tokio / parking_lot | 0.10.1 / 0.8.9 / 1.54.2 / 0.13.0 | 同 | ✅ 最新 |
+| dirs / uiautomation / arboard / rdev | 7.0.0 / 0.26.0 / 3.7.0 / 0.5.3 | 同 | ✅ 最新 |
+| image / objc2 / uuid / regex / anyhow / thiserror / libc | 0.25.10 / 0.6.5 / 1.29.3 / 1.13.2 / 1.0.105 / 2.0.21 / 0.2.191 | 同 | ✅ 最新 |
+
+CI 与本机自检：本机 `node -v` = v26.13.1，CI `node-version: 24`，`package.json engines.node >=24`，三处一致 ≥ 24。
+
+### 2026-12 GitHub 上游对标
+
+| 项目 | 规模（star） · 更新 | 做法 | 对本项目 |
+|------|---------------------|------|----------|
+| **WindInput 清风** | ~2.0k · 2026-12-17 · Rust · GPL-3.0 | 跨平台 Rust 输入法（Win TSF / macOS IMK / Linux fcitx5），轻量、主题、方案驱动 | 设计思路（轻量运行、候选 UI）可借鉴；**不引入**：GPL-3.0 与 MIT 分发不兼容，且无 Agent 日账接口 |
+| **MSIME 水杉** | ~1.7k · 2026-12-17 · Rust · GPL-3.0 | 共享 Rust 输入引擎 + 各平台原生宿主；英文释义/候选翻译；**PRIVACY.md 逐条列出可核对的网络请求** | 借鉴「隐私可核对」文档做法（`SECURITY.md` 数据流清单）；不引入代码/引擎（GPL） |
+| **ds-input** | 55 · 2026-06 · C++/Rust · MIT | LLM 整句拼音（OpenAI 兼容 API） | 不采用：会把输入内容发到外部 API，违反 local_only |
+| **KeyCastr / Keyty** | 15.2k / 0.3k · 2026-12 | macOS 按键/鼠标可视化（演示用） | 不采用：屏幕叠加显示输入内容属于额外泄露面；保留其「显式权限说明」思路（本仓已有权限引导） |
+
+结论：本轮**不替换内核**，仍为 IMK + librime + 自研候选前端；吸收的是「轻量、隐私可核对」两条工程线。
+
+### 验证
+
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml      # 34 passed（新增 LAN IP 缓存测试；删除死函数及其测试）
+cargo check --manifest-path src-tauri/Cargo.toml     # 0 warnings
+pnpm exec tsc --noEmit && pnpm build                 # TS 7.1.2 + Vite 8.4.4
+# 本机装机后（2026-12-18 实测）：
+curl -s http://127.0.0.1:8765/health                  # version 1.0.4
+curl -s -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agent.token)" http://127.0.0.1:8765/status | python3 -m json.tool | grep -E 'mem_mb|mem_peak_mb|state'
+#   state=running · mem_mb=34 · mem_peak_mb=36 · 权限三项 true · agent_api_lan_ip 正常
+#   无 token / 错 token → 401；正确 token → 200
+grep 'maintenance auto:' ~/Library/Application\ Support/DeskCap/logs/deskcap.log | tail -2
+#   每次启动 60s 后恰 1 条（不再有 5s/30min 的第二套）；之后每 6h
+strings /Applications/DeskCap.app/Contents/MacOS/deskcap | grep -c '/Volumes/hasskit'   # 0（仓库绝对路径）
+```
+
+> 本机 `/Library/Input Methods/DeskCapIME.app` 仍为 1.0.1：1.0.2 与 1.0.1 代码完全相同（仅 `Info.plist`
+> 版本号 1.0.2 / build 3），覆盖安装需管理员授权（安装脚本 `INSTALL_TO_SYSTEM=1` 或直接 ditto 到 /Library），
+> 随 v1.0.4 Release 的 `DeskCapIME.zip` 为 CI 构建的 1.0.2。

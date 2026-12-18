@@ -27,29 +27,26 @@ fn rusage_v4() -> Option<libc::rusage_info_v4> {
     }
 }
 
-/// 当前进程真实物理占用（MB）。取不到时返回 `None`。
+/// 当前 + 生命周期峰值物理占用（MB），取不到时返回 `(None, None)`。
 ///
-/// macOS：`ri_phys_footprint`，与活动监视器一致。
+/// 1.0.4 — 合并为**一次** `proc_pid_rusage`：此前 `/status` 每 2.5s 被前端
+/// 轮询时分别调 `phys_footprint_mb()` 与 `phys_footprint_peak_mb()`，同一份
+/// 结构体读两遍。`ri_phys_footprint` 与活动监视器口径一致。
+#[cfg(target_os = "macos")]
+pub fn phys_footprint_mb_and_peak() -> (Option<u64>, Option<u64>) {
+    match rusage_v4() {
+        Some(i) => (
+            Some((i.ri_phys_footprint as u64) / 1_048_576),
+            Some((i.ri_lifetime_max_phys_footprint as u64) / 1_048_576),
+        ),
+        None => (None, None),
+    }
+}
+
 /// Windows / Linux：暂不提供（返回 `None`，不猜、不编数字）。
-#[cfg(target_os = "macos")]
-pub fn phys_footprint_mb() -> Option<u64> {
-    rusage_v4().map(|i| (i.ri_phys_footprint as u64) / 1_048_576)
-}
-
-/// 进程生命周期内的物理占用峰值（MB）。
-#[cfg(target_os = "macos")]
-pub fn phys_footprint_peak_mb() -> Option<u64> {
-    rusage_v4().map(|i| (i.ri_lifetime_max_phys_footprint as u64) / 1_048_576)
-}
-
 #[cfg(not(target_os = "macos"))]
-pub fn phys_footprint_mb() -> Option<u64> {
-    None
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn phys_footprint_peak_mb() -> Option<u64> {
-    None
+pub fn phys_footprint_mb_and_peak() -> (Option<u64>, Option<u64>) {
+    (None, None)
 }
 
 #[cfg(test)]
@@ -58,7 +55,8 @@ mod tests {
 
     #[test]
     fn footprint_is_plausible() {
-        let Some(cur) = phys_footprint_mb() else {
+        let (cur, peak) = phys_footprint_mb_and_peak();
+        let Some(cur) = cur else {
             // 非 macOS 平台直接跳过
             return;
         };
@@ -66,7 +64,7 @@ mod tests {
         assert!(cur > 0, "footprint 应为正数");
         assert!(cur < 4096, "测试进程不该超过 4GB，实际 {cur}MB");
 
-        if let Some(peak) = phys_footprint_peak_mb() {
+        if let Some(peak) = peak {
             assert!(peak >= cur, "峰值 {peak}MB 应不小于当前 {cur}MB");
         }
     }

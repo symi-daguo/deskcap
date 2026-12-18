@@ -1,11 +1,33 @@
 //! Cross-platform LAN helpers for Agent API (Mac / Win / Linux).
 
+use parking_lot::Mutex;
 use std::net::{SocketAddr, UdpSocket};
+use std::time::{Duration, Instant};
+
+/// `/status` 被前端每 2.5s 轮询，此前每次都新建 UDP socket 探测出口网卡。
+/// 出口 IP 只在切网时变化，缓存 30s 足够（切网后最多 30s 跟上）。
+const LAN_IP_TTL: Duration = Duration::from_secs(30);
+
+static LAN_IP_CACHE: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
 
 /// Prefer a routable IPv4 for Hermes bots on the office LAN.
 /// Uses a UDP connect trick (no packets need to leave) so it works without
 /// enumerating interfaces — same behavior on macOS, Windows, and Linux.
 pub fn primary_lan_ipv4() -> Option<String> {
+    {
+        let guard = LAN_IP_CACHE.lock();
+        if let Some((at, ip)) = guard.as_ref() {
+            if at.elapsed() < LAN_IP_TTL {
+                return ip.clone();
+            }
+        }
+    }
+    let ip = probe_lan_ipv4();
+    *LAN_IP_CACHE.lock() = Some((Instant::now(), ip.clone()));
+    ip
+}
+
+fn probe_lan_ipv4() -> Option<String> {
     let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
     // Destination need not be reachable; OS only picks the egress iface.
     sock.connect("8.8.8.8:80").ok()?;
@@ -61,5 +83,12 @@ mod tests {
         let a = lan_bind_addr(8765);
         assert_eq!(a.ip().to_string(), "0.0.0.0");
         assert_eq!(a.port(), 8765);
+    }
+
+    #[test]
+    fn lan_ip_is_cached() {
+        let first = primary_lan_ipv4();
+        let second = primary_lan_ipv4();
+        assert_eq!(first, second);
     }
 }

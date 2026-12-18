@@ -1,4 +1,4 @@
-# Windows 采集说明（DeskCap 1.0.19）
+# Windows 采集说明（DeskCap 1.0.4）
 
 本文记录 Win 上键鼠 / 中文 IME / 某些 Electron 编辑器 的真实行为与排障，避免与 macOS 混为一谈。
 

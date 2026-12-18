@@ -16,6 +16,19 @@ Office Hermes bots may pull **read-only** over the LAN using each user’s own B
 | Payment | Locked app + window-title rules always skip capture (cannot be disabled) |
 | Fonts / CDN | UI uses system fonts; no Google Fonts or third-party asset fetches |
 | IME 译词 | 候选译词表**纯本地**（bundle + `~/Library/Application Support/DeskCap/rime/`），不联网、不外传；查词只做本地字典查表 |
+| OCR 临时截图 | 仅聊天应用回车/点击时按需截取输入框条带，`/tmp/deskcap-wechat-ocr-<pid>-<ms>.png` **0600 独占创建**、读完即删（成功/失败都删）；不落库 |
+| Telemetry | 无遥测、无崩溃上报、无统计 SDK；全仓无第三方上报请求 |
+
+### 数据流向核对表（对照代码）
+
+| 数据 | 落盘 / 去向 | 网络 | 代码位置 |
+|------|-------------|------|----------|
+| 键盘 / 鼠标 / 剪贴板事件 | `~/Library/Application Support/DeskCap/days/YYYY-MM-DD.jsonl` + `sessions/<uuid>/*.jsonl`（0600 / 0700） | 否（仅本机 HTTP 读） | `engine.rs` · `daybook.rs` · `writer.rs` |
+| IME 上屏文本 | 经 `POST /ime/commit` 写入同一日账 | 仅 loopback / 本机 | `macos-ime/Sources/DeskCapIME/Bridge.swift` · `api.rs` |
+| 候选译词 | 本地词表（bundle 种子 + 用户目录） | 否 | `macos-ime/Sources/DeskCapIME/Glossary.swift` |
+| Agent 读取 | `GET /status` `/knowledge/*` `/days` `/config`（Bearer） | 监听 `0.0.0.0:8765`，只读 | `api.rs`（`GET /health` 免鉴权，仅能力标志） |
+| 支付 / 密码窗 | 不采集（锁定规则不可关） | — | `config.rs`（`is_excluded_path`） |
+| 日备份 | `~/Library/Application Support/DeskCap/backups/deskcap-<day>.jsonl`（0600，≤32 MB/天，随 retention 清理） | 否 | `maintenance.rs` |
 
 ## Agent API (Hermes / LAN)
 

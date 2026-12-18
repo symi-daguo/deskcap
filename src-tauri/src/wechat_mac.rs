@@ -214,12 +214,6 @@ unsafe fn walk(
 }
 
 fn ocr_helper_path() -> Option<PathBuf> {
-    if let Some(p) = option_env!("DESKCAP_WECHAT_OCR") {
-        let path = PathBuf::from(p);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
     // Prefer helper next to the DeskCap binary (Contents/MacOS).
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -227,11 +221,24 @@ fn ocr_helper_path() -> Option<PathBuf> {
             if p.is_file() {
                 return Some(p);
             }
+            // 开发/构建布局：target/{debug,release}/deskcap → target/macos-helpers/。
+            // 相对 exe 运行时推导，**不**把构建机绝对路径写进二进制。
+            if let Some(parent) = dir.parent() {
+                let p = parent.join("macos-helpers/deskcap-wechat-ocr");
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
         }
     }
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("macos/wechat_ocr.swift");
-    if repo.is_file() {
-        return Some(repo);
+    // 1.0.4 — 源码目录回退只在 debug 构建里存在：release 不把本机构建路径
+    // （CARGO_MANIFEST_DIR）编进二进制，也不在运行时去 stat 一个不存在的路径。
+    #[cfg(debug_assertions)]
+    {
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("macos/wechat_ocr.swift");
+        if repo.is_file() {
+            return Some(repo);
+        }
     }
     None
 }
@@ -260,8 +267,26 @@ fn capture_wechat_composer_png() -> Option<PathBuf> {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!("deskcap-wechat-ocr-{ms}.png"));
-    cropped.save(&path).ok()?;
+    // 1.0.4 — 微信窗口截图含聊天内容：临时文件必须独占创建 + 0600。
+    // 此前用 `cropped.save(&path)`：umask 默认落成 0644，同机其他用户可读。
+    let path = std::env::temp_dir().join(format!(
+        "deskcap-wechat-ocr-{}-{ms}.png",
+        std::process::id()
+    ));
+    {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+            .ok()?;
+        let mut buf = Vec::new();
+        let mut cur = std::io::Cursor::new(&mut buf);
+        cropped.write_to(&mut cur, image::ImageFormat::Png).ok()?;
+        f.write_all(&buf).ok()?;
+    }
     Some(path)
 }
 
@@ -368,11 +393,11 @@ fn now_secs() -> u64 {
 /// 现在超过预算直接返回 None，后台线程继续完成本次读取（结果作废）。
 pub fn recover_chinese_before_send() -> Option<(String, &'static str)> {
     use std::sync::atomic::Ordering;
-    use std::sync::{mpsc, Mutex, OnceLock};
+    use std::sync::{mpsc, OnceLock};
 
     struct RecoverWorker {
         req: mpsc::SyncSender<u64>,
-        res: Mutex<mpsc::Receiver<(u64, Option<(String, &'static str)>)>>,
+        res: parking_lot::Mutex<mpsc::Receiver<(u64, Option<(String, &'static str)>)>>,
     }
 
     const WAIT_BUDGET_MS: u64 = 150;
@@ -386,13 +411,19 @@ pub fn recover_chinese_before_send() -> Option<(String, &'static str)> {
             .name("wechat-recover".into())
             .spawn(move || {
                 while let Ok(id) = req_rx.recv() {
-                    let out = recover_chinese_before_send_worker();
+                    // 1.0.4 — 常驻线程必须扛住 panic：AX 全是裸 FFI，一旦 panic
+                    // 线程就死了，之后 `try_send` 先把 1 格缓冲填满再恒失败 →
+                    // 汉字恢复永久降级为拼音。catch 住后本次按 miss 返回。
+                    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                        recover_chinese_before_send_worker,
+                    ))
+                    .unwrap_or(None);
                     // 结果槽只有 1 格：调用方已超时的话丢弃本次结果（下次会跳过它）。
                     let _ = res_tx.try_send((id, out));
                 }
             })
             .expect("spawn wechat-recover");
-        RecoverWorker { req: req_tx, res: Mutex::new(res_rx) }
+        RecoverWorker { req: req_tx, res: parking_lot::Mutex::new(res_rx) }
     });
 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -400,7 +431,7 @@ pub fn recover_chinese_before_send() -> Option<(String, &'static str)> {
         // 上一轮还没跑完（卡在 AX）→ 不排队，本次直接走拼音 buffer。
         return None;
     }
-    let rx = worker.res.lock().unwrap();
+    let rx = worker.res.lock();
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(WAIT_BUDGET_MS);
     loop {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
