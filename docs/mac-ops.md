@@ -378,6 +378,6 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 strings /Applications/DeskCap.app/Contents/MacOS/deskcap | grep -Fc "$REPO_ROOT"   # 0（仓库绝对路径）
 ```
 
-> 本机 `/Library/Input Methods/DeskCapIME.app` 仍为 1.0.1：1.0.2 与 1.0.1 代码完全相同（仅 `Info.plist`
-> 版本号 1.0.2 / build 3），覆盖安装需管理员授权（安装脚本 `INSTALL_TO_SYSTEM=1` 或直接 ditto 到 /Library），
-> 随 v1.0.4 Release 的 `DeskCapIME.zip` 为 CI 构建的 1.0.2。
+> 本机 `/Library/Input Methods/DeskCapIME.app` 已为 **1.0.2**（build 3，Developer ID 签名，`codesign --verify --deep --strict` 通过）：
+> `ime.log` 实测 `server up … v1.0.2`、`shared=/Library/Input Methods/DeskCapIME.app/Contents/Resources/rime-data`；
+> 覆盖安装走 `INSTALL_TO_SYSTEM=1 bash macos-ime/scripts/build-and-install.sh`（管理员授权），装后清理 `macos-ime/build` 与 `.build-ime`。
