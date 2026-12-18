@@ -292,26 +292,11 @@ pub fn run() {
                 api::serve(engine).await;
             });
 
-            // 后台维护：启动 60 秒后跑一次，之后每 6 小时。
-            //
-            // 1.0.2 修 —— 此前 `run_maintenance` 只挂在前端「清理」按钮上，
-            // 没人点就永远不跑：`retention_days=14` / `max_disk_mb=1024` 形同虚设，
-            // 长期运行磁盘只增不减，与 AGENTS.md 承诺的「超限自动删」不符。
-            // 本机实测：14 天前的会话文件仍在（3 个），日志里 0 条 maintenance 记录。
-            {
-                let eng = Arc::clone(&engine_for_setup);
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(60));
-                    loop {
-                        let r = eng.run_maintenance_now();
-                        crate::logutil::info(&format!(
-                            "maintenance auto: deleted_sessions={} deleted_bytes={} sessions_bytes={} backup={:?}",
-                            r.deleted_sessions, r.deleted_bytes, r.sessions_bytes, r.backup_path
-                        ));
-                        std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
-                    }
-                });
-            }
+            // 后台维护（清理 + 备份）统一由 `CaptureEngine::bootstrap` 里的
+            // `deskcap-maint` 线程调度：启动 60s 后首跑，之后每 6 小时。
+            // 1.0.4 修 —— 这里曾另起一个「60s + 每 6 小时」的线程，而 bootstrap
+            // 里还留着一份「5s + 每 30 分钟」的旧调度：同一份清理/备份重复执行，
+            // 且 30 分钟一次的全量目录扫描与文档承诺的周期不符。已合并为一处。
 
             // Tray: macOS = **one** thin「亖」template glyph (no title).
             // title + empty icon reserved an extra slot to the left of the text.
@@ -328,16 +313,13 @@ pub fn run() {
             let tray_icon = Image::from_bytes(include_bytes!("../icons/tray.png"))
                 .map_err(|e| format!("tray icon: {e}"))?;
             let engine_tray = Arc::clone(&engine_for_setup);
-            // 0.6.52 修（用户反馈：深色菜单栏下「亖」是黑色粗体看不清）——
-            // trayTemplate.png 是纯黑 glyph，macOS 的 template image 机制要求
-            // 显式 isTemplate，系统才按菜单栏明暗自动渲染黑/白（深色栏下白色细体）。
-            // 漏了这行，黑 glyph 原样贴上去，深色栏下不可读。
-            // 非 macOS 的 tray.png 是彩色 logo，不吃 template。
+            // 0.6.52 修（深色菜单栏下「亖」是黑色粗体看不清）—— macOS 的
+            // trayTemplate.png 是纯黑 glyph，必须走 template image 机制让系统
+            // 按菜单栏明暗自动渲染（深色栏下白色细体）。`icon_templated`
+            // 同时设置图标 + isTemplate（非 macOS 等价于 `.icon`，彩色 logo 原样）。
             let tray_builder = TrayIconBuilder::with_id("deskcap-tray")
-                .icon(tray_icon)
+                .icon_templated(tray_icon)
                 .menu(&menu);
-            #[cfg(target_os = "macos")]
-            let tray_builder = tray_builder.icon_as_template(true);
             let tray_builder = tray_builder
                 .tooltip("DeskCap · by SYMI")
                 .show_menu_on_left_click(false)
@@ -373,8 +355,6 @@ pub fn run() {
                         show_main_window(tray.app_handle());
                     }
                 });
-            #[cfg(target_os = "macos")]
-            let tray_builder = tray_builder.icon_as_template(true);
             let _tray = tray_builder.build(app)?;
 
             let handle = app.handle().clone();

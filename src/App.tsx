@@ -158,7 +158,8 @@ export default function App() {
     q.addEventListener("change", onChange);
     return () => q.removeEventListener("change", onChange);
   }, [themePref]);
-  const [appVersion, setAppVersion] = useState("1.0.19");
+  // 1.0.4 — 初始值不再写死旧版本号（曾残留 "1.0.19"），加载前显示占位符。
+  const [appVersion, setAppVersion] = useState("");
   const [config, setConfig] = useState<CaptureConfig | null>(null);
   const [events, setEvents] = useState<CaptureEvent[]>([]);
   const [days, setDays] = useState<string[]>([]);
@@ -1267,7 +1268,7 @@ export default function App() {
                     · 本机 <code>{status.agent_api_loopback}</code>
                   </>
                 ) : null}{" "}
-                · {appVersion} · {status.platform}
+                · {appVersion || "…"} · {status.platform}
               </p>
               {showToken ? <pre className="token">{config.agent_api_token}</pre> : null}
               <p className="tiny muted">

@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#平台支持)
 
-**DeskCap 1.0.3** · macOS 拼音输入法 **DeskCapIME 1.0.1**
+**DeskCap 1.0.4** · macOS 拼音输入法 **DeskCapIME 1.0.2**
 
 本机办公采集与智能体知识沉淀工具。把本机的键盘输入、窗口焦点、粘贴记录成**本地日账**（JSONL，只追加不重写），
 通过局域网 HTTP API 供智能体读取；macOS 另带一个基于 Rime（librime）的拼音输入法 `DeskCapIME`，上屏汉字直接进日账。
@@ -139,10 +139,12 @@ curl -H "Authorization: Bearer $TOKEN" \
 | 磁盘（30 天后） | 日账 + 会话约 **50–80 MB**（上限 1024 MB，占 < 8%）；日志轮转上限 3 MB |
 | 日志 | 单文件 2 MB 轮转；错误日志只保留可定位的问题（`lag input_worker`） |
 
-- 磁盘维护：`retention_days` / `max_disk_mb` 由**后台线程**执行（启动 60 秒后首次、之后每 6 小时），
+- 磁盘维护：`retention_days` / `max_disk_mb` 由**唯一后台线程** `deskcap-maint` 执行（启动 60 秒后首次、之后每 6 小时），
   日志可 `grep 'maintenance auto:'` 核对。
 - 输入线程有界：微信 AX 汉字恢复走**独立后台线程 + 150ms 有界等待**，超时退回拼音 buffer，
   不再拖住 `input_worker`（30 天日志：`lag input_worker` max 从 9631ms 降至 < 500ms）。
+- 1.0.4 收敛：合并重复维护线程（曾 5s/30min 与 60s/6h 两套并存）；`/status` 单次 `proc_pid_rusage`
+  同时取当前/峰值内存；LAN IP 30 秒缓存；输入法列表守护先 `defaults read` 快查（缺失才起修复脚本）。
 
 ---
 
@@ -160,6 +162,14 @@ curl -H "Authorization: Bearer $TOKEN" \
 - 输入法自身性能：`ime.log` 写入改**异步串行队列**（不在输入主线程做 open/write/close）；
   候选框定位**自适应探测**（同宿主连续 3 次 `firstRect` 失败后直接走 `attributes`，省 2 次跨进程 IPC）。
 - 大多数场景仍可直接用系统拼音（DeskCap 通过 EventTap + AX 采拼音）；要 100% 汉字精准时切到「DeskCap拼音」。
+
+**2026-12 上游对标**（详表见 `docs/mac-ops.md`）：
+[WindInput 清风](https://github.com/huanfeng/WindInput)（~2k★，Rust 跨平台，GPL-3.0）、
+[MSIME 水杉](https://github.com/metasequoiaime/msime)（~1.7k★，GPL-3.0，PRIVACY 逐条可核对）、
+[ds-input](https://github.com/madeye/ds-input)（LLM 整句拼音，MIT）、
+[KeyCastr](https://github.com/keycastr/keycastr) / [Keyty](https://github.com/keytyapp/Keyty)（按键可视化）。
+结论：**内核不替换**（GPL-3.0 与 MIT 分发不兼容，且无 Agent 日账接口；LLM 方案要上传输入内容，违背 local_only），
+只吸收「轻量」与「隐私逐条可核对」——落点见 `SECURITY.md` 数据流向核对表与 1.0.4 资源收敛。
 
 ---
 
@@ -198,7 +208,7 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
 ## 测试与质量
 
-- Rust 单测 **34 个**（日账、隐私脱敏、IME 解析、配置、内存自报、路径穿越防护等）
+- Rust 单测 **34 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、路径穿越防护等）
 - 前端 `tsc --noEmit` 通过；Vite 构建通过
 - `scripts/rime-type-test.sh`：输入法快速验收
 - 审查历史：`docs/mac-ops.md`、`docs/archive/`

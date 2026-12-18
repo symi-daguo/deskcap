@@ -80,8 +80,11 @@ pub struct CaptureEngine {
     active_writer: Mutex<Option<Arc<Mutex<SegmentWriter>>>>,
     last_maintenance: Mutex<Option<MaintenanceReport>>,
     bg_handles: Mutex<Vec<JoinHandle<()>>>,
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     keydown_n: AtomicU64,
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     mouse_n: AtomicU64,
+    #[cfg(all(not(target_os = "macos"), not(windows)))]
     last_input_unix_ms: AtomicU64,
 }
 
@@ -115,8 +118,11 @@ impl CaptureEngine {
             active_writer: Mutex::new(None),
             last_maintenance: Mutex::new(None),
             bg_handles: Mutex::new(Vec::new()),
+            #[cfg(all(not(target_os = "macos"), not(windows)))]
             keydown_n: AtomicU64::new(0),
+            #[cfg(all(not(target_os = "macos"), not(windows)))]
             mouse_n: AtomicU64::new(0),
+            #[cfg(all(not(target_os = "macos"), not(windows)))]
             last_input_unix_ms: AtomicU64::new(0),
         })
     }
@@ -251,19 +257,26 @@ impl CaptureEngine {
             }
         }
 
-        // Periodic maintenance (cleanup + backup), every 30 minutes.
+        // Periodic maintenance (cleanup + backup): 60s after startup, then every 6h.
+        //
+        // 0.6.xx 遗留的 `deskcap-maint` 是「启动 5s + 每 30 分钟」；1.0.2 又在
+        // lib.rs setup 里加了一份「60s + 每 6 小时」——两套并存，清理/备份各跑
+        // 两遍，且每 30 分钟做一次全量 `dir_size` 扫盘。1.0.4 合并为这一处：
+        // 周期与 AGENTS.md / README 承诺一致（60s 首跑，之后每 6 小时），
+        // 日志仍为 `maintenance auto:`。
         {
             let engine = Arc::clone(self);
             let h = thread::Builder::new()
                 .name("deskcap-maint".into())
                 .spawn(move || {
-                    // Run once shortly after start.
-                    thread::sleep(Duration::from_secs(5));
+                    thread::sleep(Duration::from_secs(60));
                     loop {
-                        let cfg = engine.config.read().clone();
-                        let report = maintenance::run_maintenance(&cfg);
-                        *engine.last_maintenance.lock() = Some(report);
-                        thread::sleep(Duration::from_secs(30 * 60));
+                        let r = engine.run_maintenance_now();
+                        crate::logutil::info(&format!(
+                            "maintenance auto: deleted_sessions={} deleted_bytes={} sessions_bytes={} backup={:?}",
+                            r.deleted_sessions, r.deleted_bytes, r.sessions_bytes, r.backup_path
+                        ));
+                        thread::sleep(Duration::from_secs(6 * 3600));
                     }
                 });
             if let Ok(h) = h {
@@ -493,7 +506,9 @@ impl CaptureEngine {
     }
 
     /// Drop pure-Latin / pinyin from the open typing buffer (UIA will LCP in 汉字).
-    pub fn clear_latin_typing_buffer(&self) {        let mut typing = self.typing.lock();
+    #[cfg(windows)]
+    pub fn clear_latin_typing_buffer(&self) {
+        let mut typing = self.typing.lock();
         let t = typing.text_ref();
         if t.is_empty() {
             return;
@@ -798,6 +813,9 @@ impl CaptureEngine {
 
     pub fn status(&self) -> SessionStatus {
         let cfg = self.config.read().clone();
+        // 一次取齐：LAN IP 走 30s 缓存，内存一次 `proc_pid_rusage` 同时拿到当前/峰值。
+        let lan_ip = crate::netinfo::primary_lan_ipv4();
+        let (mem_mb, mem_peak_mb) = crate::meminfo::phys_footprint_mb_and_peak();
         let elapsed = self
             .started
             .read()
@@ -818,12 +836,12 @@ impl CaptureEngine {
             current_app: self.current_app.read().clone(),
             excluded_now: self.excluded_now.load(Ordering::SeqCst),
             platform: platform_name(),
-            agent_api: {
-                let (lan, _, _) = crate::netinfo::agent_api_urls(cfg.agent_api_port);
-                lan
-            },
+            agent_api: lan_ip
+                .as_ref()
+                .map(|ip| format!("http://{ip}:{}", cfg.agent_api_port))
+                .unwrap_or_else(|| format!("http://127.0.0.1:{}", cfg.agent_api_port)),
             agent_api_loopback: format!("http://127.0.0.1:{}", cfg.agent_api_port),
-            agent_api_lan_ip: crate::netinfo::primary_lan_ipv4(),
+            agent_api_lan_ip: lan_ip,
             agent_api_bind: "0.0.0.0".into(),
             agent_api_auth: "bearer".into(),
             local_only: true,
@@ -837,8 +855,8 @@ impl CaptureEngine {
             retention_days: cfg.retention_days,
             max_disk_mb: cfg.max_disk_mb,
             sessions_bytes: maint.as_ref().map(|m| m.sessions_bytes).unwrap_or(0),
-            mem_mb: crate::meminfo::phys_footprint_mb(),
-            mem_peak_mb: crate::meminfo::phys_footprint_peak_mb(),
+            mem_mb,
+            mem_peak_mb,
             last_backup: maint.as_ref().and_then(|m| m.backup_path.clone()),
             accessibility_ok: {
                 #[cfg(target_os = "macos")]
@@ -1034,10 +1052,6 @@ impl CaptureEngine {
 
     pub fn list_days(&self) -> Vec<String> {
         daybook::list_days(&self.config.read().data_dir)
-    }
-
-    pub fn export_day(&self, day: &str) -> anyhow::Result<String> {
-        self.export_day_range(day, None, None)
     }
 
     pub fn export_day_range(

@@ -10,9 +10,26 @@ use std::process::Command;
 use std::time::Duration;
 
 #[cfg(target_os = "macos")]
+const IME_BUNDLE_ID: &str = "com.office.deskcap.inputmethod.symi";
+#[cfg(target_os = "macos")]
+const IME_INSTALL_DIR: &str = "/Library/Input Methods/DeskCapIME.app";
+
+#[cfg(target_os = "macos")]
 pub fn ensure_ime_listed() {
-    if !PathBuf::from("/Library/Input Methods/DeskCapIME.app").is_dir() {
+    if !PathBuf::from(IME_INSTALL_DIR).is_dir() {
         return;
+    }
+    // 1.0.4 — 快速路径：列表里已有本输入法就直接返回。
+    // 此前每 90s 无条件起一次 python3（解释器启动 ~50–100ms CPU、数十 MB 瞬时
+    // 内存）+ `defaults export` + plistlib 解析；绝大多数时候结果都是 `skip`。
+    // 改成先问 `defaults read`（系统小工具，几 ms），只有真的缺条目才走修复脚本。
+    if let Ok(out) = Command::new("/usr/bin/defaults")
+        .args(["read", "com.apple.HIToolbox", "AppleEnabledInputSources"])
+        .output()
+    {
+        if out.status.success() && String::from_utf8_lossy(&out.stdout).contains(IME_BUNDLE_ID) {
+            return;
+        }
     }
     match Command::new("/usr/bin/python3")
         .arg("-c")

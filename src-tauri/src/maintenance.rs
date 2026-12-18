@@ -75,10 +75,13 @@ pub fn run_maintenance(cfg: &CaptureConfig) -> MaintenanceReport {
     }
 
     // 2) Enforce max disk across sessions + days (exports excluded from budget)
+    // 1.0.4 — 总大小只算一次，删除后从累计值扣掉；此前每删一个目录就重新
+    // 递归 `dir_size` 全量扫盘（超限很多时 O(n²) 次 stat）。
     let max_bytes = cfg.max_disk_mb.saturating_mul(1024 * 1024);
+    let days_dir = desk_root.join("days");
+    let mut sessions_sz = dir_size(sessions);
+    let mut days_sz = dir_size(&days_dir);
     loop {
-        let sessions_sz = dir_size(sessions);
-        let days_sz = dir_size(&desk_root.join("days"));
         let total = sessions_sz + days_sz;
         report.sessions_bytes = total;
         if total <= max_bytes {
@@ -91,13 +94,18 @@ pub fn run_maintenance(cfg: &CaptureConfig) -> MaintenanceReport {
             if fs::remove_dir_all(&path).is_ok() {
                 report.deleted_sessions += 1;
                 report.deleted_bytes += size;
+                sessions_sz = sessions_sz.saturating_sub(size);
                 continue;
             }
         }
-        if prune_oldest_file(&desk_root.join("days"), &mut report) {
-            continue;
+        match prune_oldest_file(&days_dir) {
+            Some(size) => {
+                report.deleted_sessions += 1;
+                report.deleted_bytes += size;
+                days_sz = days_sz.saturating_sub(size);
+            }
+            None => break,
         }
-        break;
     }
 
     // 3) Daily local backup of newest session jsonl (copy, not upload)
@@ -127,7 +135,6 @@ pub fn run_maintenance(cfg: &CaptureConfig) -> MaintenanceReport {
         }
     }
     report.backup_bytes = dir_size(&backup_root);
-    report.sessions_bytes = dir_size(sessions) + dir_size(&desk_root.join("days"));
     report
 }
 
@@ -162,10 +169,9 @@ fn prune_old_files(
     freed
 }
 
-fn prune_oldest_file(dir: &Path, report: &mut MaintenanceReport) -> bool {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return false;
-    };
+/// 删除目录里 mtime 最旧的一个文件。返回释放的字节数；没删到返回 `None`。
+fn prune_oldest_file(dir: &Path) -> Option<u64> {
+    let entries = fs::read_dir(dir).ok()?;
     let mut files: Vec<(PathBuf, SystemTime, u64)> = Vec::new();
     for ent in entries.flatten() {
         let path = ent.path();
@@ -177,15 +183,11 @@ fn prune_oldest_file(dir: &Path, report: &mut MaintenanceReport) -> bool {
         files.push((path, mtime, meta.len()));
     }
     files.sort_by_key(|(_, t, _)| *t);
-    let Some((path, _, size)) = files.first() else {
-        return false;
-    };
+    let (path, _, size) = files.first()?;
     if fs::remove_file(path).is_ok() {
-        report.deleted_sessions += 1;
-        report.deleted_bytes += size;
-        true
+        Some(*size)
     } else {
-        false
+        None
     }
 }
 

@@ -13,6 +13,8 @@
 
 ## 当前产物清单（CI 产出）
 
+> 最新版本：**v1.0.4**（DeskCap 1.0.4 / DeskCapIME 1.0.2）；旧版安装包保留在 Releases 页。
+
 | 平台 | 文件 | 来源 job |
 |------|------|----------|
 | macOS (Apple Silicon) | `DeskCap_<版本>_aarch64.dmg` | `DeskCap · macOS (dmg)` |

@@ -1147,7 +1147,7 @@ dependencies = [
 
 [[package]]
 name = "deskcap"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "active-win-pos-rs",
  "anyhow",

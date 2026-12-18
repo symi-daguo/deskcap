@@ -23,7 +23,9 @@ fn main() {
                 let _ = std::fs::create_dir_all(&dest_dir);
                 let dest = dest_dir.join("deskcap-wechat-ocr");
                 let _ = std::fs::copy(&out, &dest);
-                println!("cargo:rustc-env=DESKCAP_WECHAT_OCR={}", dest.display());
+                // 1.0.4 — 不再 `cargo:rustc-env=DESKCAP_WECHAT_OCR=<绝对路径>`：
+                // 那会把构建机路径（/Volumes/... 或 CI runner 路径）写进发布二进制。
+                // 运行时由 `ocr_helper_path()` 从 exe 同目录 / 相对 target 布局查找。
             }
             Ok(s) => println!("cargo:warning=wechat_ocr.swift compile failed: {s}"),
             Err(e) => println!("cargo:warning=swiftc missing for wechat OCR helper: {e}"),
