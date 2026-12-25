@@ -11,9 +11,9 @@ name: build
 #
 # 打 tag（v*）时：自动创建 GitHub Release，把三端安装包作为附件发布。
 #
-# 签名说明：CI 默认 ad-hoc 签名（无证书），产物可自用与验证，但分发给他人时
-# 首次打开需右键「打开」。要产出 Developer ID 签名 + 公证的包，在仓库
-# Settings → Secrets 配置下面五项后重跑，workflow 会自动走签名 + 公证路径：
+# 签名说明：配置下述 Secrets 后产出 Developer ID 签名 + Apple 公证 + stapler 票据
+# 的包，双击即可安装；未配置时回退 ad-hoc 签名（首次打开需右键「打开」）。
+# 在仓库 Settings → Secrets 配置下面五项：
 #   APPLE_CERTIFICATE_P12       (base64 的 .p12)
 #   APPLE_CERTIFICATE_PASSWORD  (.p12 密码)
 #   APPLE_ID                    (Apple ID)
@@ -46,13 +46,11 @@ jobs:
           # macos-latest（macOS 26 arm64）高峰排队常超 15 分钟被系统取消；桌面 dmg 固定使用
           # macos-15（macOS 15 arm64 独立镜像池）原生编译 aarch64，绕开最新池挤兑且无需交叉编译。
           - os: macos-15
-            target: ''
             label: macOS (dmg)
             bundles: dmg
             artifact: DeskCap-macOS
             path: src-tauri/target/release/bundle/dmg/*.dmg
           - os: windows-latest
-            target: ''
             label: Windows (nsis)
             bundles: nsis
             artifact: DeskCap-Windows
@@ -125,19 +123,12 @@ jobs:
           fi
 
       - name: Build bundle (${{ matrix.bundles }})
-        shell: bash
-        env:
         # 注意：这里**不要**传 APPLE_ID / APPLE_TEAM_ID / APPLE_PASSWORD。
         # Tauri 只要看到这些变量存在（哪怕是空字符串）就会尝试公证，
         # 没有 Team ID 直接失败：`failed to notarize app: Team ID must be ...`。
         # 需要签名/公证时由 Notarize step 单独处理，build 只用
         # GITHUB_ENV 里的 APPLE_SIGNING_IDENTITY（无证书为 "-"，即 ad-hoc）。
-        run: |
-          if [ -n "${{ matrix.target }}" ]; then
-            pnpm tauri build --bundles "${{ matrix.bundles }}" --target "${{ matrix.target }}"
-          else
-            pnpm tauri build --bundles "${{ matrix.bundles }}"
-          fi
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
 
       - name: Notarize (macOS, optional)
         if: startsWith(matrix.os, 'macos')
@@ -174,7 +165,8 @@ jobs:
 
   ime:
     name: DeskCapIME · macOS
-    runs-on: macos-latest
+    # 与桌面 dmg 一致使用 macos-15（arm64 独立池），避免 macos-latest（macOS 26）排队超时
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
