@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-label="DeskCap Agent 页签：内置 Skill、只读契约与 API 脱敏规则">
+<title>DeskCap Agent 页签：内置 Skill、只读契约与 API 脱敏规则</title>
+<rect width="1440" height="900" fill="#0e1014"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#161a22"/>
+<line x1="0" y1="76" x2="1440" y2="76" stroke="#2a3040" stroke-width="1.5"/>
+<rect x="32" y="19" width="38" height="38" rx="9.12" fill="#0e1014" stroke="#2a3040" stroke-width="1"/>
+<rect x="41.12" y="28.880000000000003" width="19.76" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="42.5032" y="35.34" width="16.9936" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="42.5032" y="41.8" width="16.9936" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="41.12" y="48.260000000000005" width="19.76" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<text x="84" y="46" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="22" fill="#e7eaf0" text-anchor="start" font-weight="700">DeskCap 工作台</text>
+<circle cx="268" cy="38" r="6" fill="#2dd4a7"/>
+<text x="284" y="44" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="16" fill="#98a1b3" text-anchor="start">采集中 · 已运行 02:14:36 · 事件 1,284 · 34.2 MB · 内存 54MB</text>
+<rect x="1332" y="20" width="76" height="36" rx="9" fill="none" stroke="#ef5350" stroke-width="1.4"/>
+<text x="1370.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#ef5350" text-anchor="middle" font-weight="500">停止</text>
+<rect x="1244" y="20" width="76" height="36" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1282.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="middle" font-weight="500">刷新</text>
+<rect x="1144" y="20" width="88" height="36" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1188.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="middle" font-weight="500">深色</text>
+<text x="88.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">工作台</text>
+<text x="200.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">设置</text>
+<rect x="256" y="90" width="104" height="40" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<text x="308.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#e7eaf0" text-anchor="middle" font-weight="600">Agent</text>
+<rect x="1236" y="96" width="109.68" height="28" rx="14.0" fill="#2dd4a7" fill-opacity="0.12"/>
+<text x="1248" y="114.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#2dd4a7" text-anchor="start" font-weight="600">1.0.7 · 正式版</text>
+<rect x="32" y="152" width="828" height="716" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="56" y="192" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">引导智能体 · 内置 Skill</text>
+<text x="56" y="216" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#98a1b3" text-anchor="start">复制给 Hermes / WorkBuddy 等智能体，按统一契约安全读取日账</text>
+<rect x="650" y="186" width="186" height="40" rx="10" fill="#2dd4a7"/>
+<text x="743" y="212" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#06231b" text-anchor="middle" font-weight="700">复制 Skill 文本</text>
+<rect x="56" y="246" width="780" height="508" rx="10" fill="#0b0e13" stroke="#2a3040" stroke-width="1.2"/>
+<text x="80" y="290" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#7b8598" text-anchor="start"># DeskCap Agent 协作契约（脱敏与安全规则内置）</text>
+<text x="80" y="321" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#2dd4a7" text-anchor="start">BASE=&quot;http://127.0.0.1:8765&quot;    # 局域网用本机局域网 IP</text>
+<text x="80" y="352" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="17.5" fill="#7c9cff" text-anchor="start">AUTH=&quot;Authorization: Bearer $DC_TOKEN&quot;</text>
+<text x="80" y="414" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#f0b429" text-anchor="start">1. GET /health          # 无需令牌，确认服务在线与版本</text>
+<text x="80" y="445" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#f0b429" text-anchor="start">2. GET /status          # 带令牌：运行状态 / mem_mb / 权限</text>
+<text x="80" y="476" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#2dd4a7" text-anchor="start">3. 先读汇总：/knowledge/day/summary?date=YYYY-MM-DD</text>
+<text x="80" y="507" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#2dd4a7" text-anchor="start">4. 仅正文时：/knowledge/day?date=...&amp;limit=200</text>
+<text x="80" y="538" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#dce3f0" text-anchor="start">5. 正文只取 data.text（typing + clipboard_*）</text>
+<text x="80" y="569" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#dce3f0" text-anchor="start">6. 点击只读 summary 计数，严禁拉取 mouse_click 明细流</text>
+<text x="80" y="600" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#dce3f0" text-anchor="start">7. 微信拼音须按时间窗整段猜，不把英文当拼音硬翻</text>
+<text x="80" y="662" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#7c9cff" text-anchor="start">安全红线：只允许调用 HTTP API，禁止直接读本地日账文件；</text>
+<text x="80" y="693" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17.5" fill="#7c9cff" text-anchor="start">API 已做 secrets+pii_v1 脱敏，入库前按 Skill 二次脱敏。</text>
+<text x="56" y="808" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="16" fill="#98a1b3" text-anchor="start">内置 Skill 随应用版本更新（skills/deskcap/SKILL.md），无需手写对接文档。</text>
+<rect x="884" y="152" width="524" height="322" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="908" y="192" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">只读契约</text>
+<text x="1384" y="191" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="end">8 只读 + 1 本机上报</text>
+<circle cx="908" cy="220" r="9" fill="#2dd4a7" fill-opacity="0.18"/>
+<path d="M903.5 220 l3 3 l6 -6" stroke="#2dd4a7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="928" y="226" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="18" fill="#e7eaf0" text-anchor="start" font-weight="600">Bearer 令牌鉴权（常数时间比较）</text>
+<text x="928" y="252" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">dc_ 前缀令牌 · 文件 0600 · 各机独立</text>
+<circle cx="908" cy="286" r="9" fill="#2dd4a7" fill-opacity="0.18"/>
+<path d="M903.5 286 l3 3 l6 -6" stroke="#2dd4a7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="928" y="292" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="18" fill="#e7eaf0" text-anchor="start" font-weight="600">HTTP 只读接口，外部改不了配置</text>
+<text x="928" y="318" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">除 /health 外全部需令牌；/config 不含 token</text>
+<circle cx="908" cy="352" r="9" fill="#2dd4a7" fill-opacity="0.18"/>
+<path d="M903.5 352 l3 3 l6 -6" stroke="#2dd4a7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="928" y="358" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="18" fill="#e7eaf0" text-anchor="start" font-weight="600">/ime/commit 仅限本机回环</text>
+<text x="928" y="384" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">只收输入法上屏文本 · 局域网调用返回 403</text>
+<circle cx="908" cy="418" r="9" fill="#2dd4a7" fill-opacity="0.18"/>
+<path d="M903.5 418 l3 3 l6 -6" stroke="#2dd4a7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="928" y="424" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="18" fill="#e7eaf0" text-anchor="start" font-weight="600">单实例 + 排除名单兜底</text>
+<text x="928" y="450" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">支付/密码窗自动跳过 · 密码不落正文</text>
+<rect x="884" y="490" width="524" height="378" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="908" y="530" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">API 出口脱敏</text>
+<text x="1384" y="529" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="end">规则 secrets+pii_v1</text>
+<rect x="908" y="560" width="476" height="50" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="924" y="590" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="start" font-weight="500">Token / API Key / 私钥</text>
+<rect x="1224" y="570" width="81.68" height="28" rx="14.0" fill="#ef5350" fill-opacity="0.14"/>
+<text x="1236" y="588.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#ef5350" text-anchor="start" font-weight="600">[已脱敏]</text>
+<rect x="908" y="620" width="476" height="50" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="924" y="650" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="start" font-weight="500">手机号（1 开头 11 位）</text>
+<rect x="1224" y="630" width="81.68" height="28" rx="14.0" fill="#f0b429" fill-opacity="0.14"/>
+<text x="1236" y="648.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#f0b429" text-anchor="start" font-weight="600">[手机号]</text>
+<rect x="908" y="680" width="476" height="50" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="924" y="710" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="start" font-weight="500">身份证（18 位）</text>
+<rect x="1224" y="690" width="81.68" height="28" rx="14.0" fill="#f0b429" fill-opacity="0.14"/>
+<text x="1236" y="708.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#f0b429" text-anchor="start" font-weight="600">[身份证]</text>
+<rect x="908" y="740" width="476" height="50" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="924" y="770" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="start" font-weight="500">银行卡（Luhn 校验通过）</text>
+<rect x="1224" y="750" width="81.68" height="28" rx="14.0" fill="#5b8cff" fill-opacity="0.14"/>
+<text x="1236" y="768.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#5b8cff" text-anchor="start" font-weight="600">[银行卡]</text>
+<text x="908" y="824" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">响应自带 privacy 字段说明规则；普通订单号不过 Luhn 不误伤；HTTP 只回</text>
+<text x="908" y="846" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">文件名，不回本机绝对路径。</text>
+</svg>

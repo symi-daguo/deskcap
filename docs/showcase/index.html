@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DeskCap · 本机办公采集与拼音输入法｜开源免费 · 数据只存本机</title>
+<meta name="description" content="DeskCap 开源免费（MIT）：把键盘输入、语音转成的文字、剪贴板与输入法上屏汉字沉淀为本地日账，经双层脱敏的只读 API 交给局域网 Agent。支持 macOS 与 Windows，附 Rime 内核拼音输入法。">
+<meta name="theme-color" content="#070b16">
+<link rel="canonical" href="https://www.cnsymi.cn/deskcap/">
+<meta property="og:title" content="DeskCap · 本机办公采集与拼音输入法">
+<meta property="og:description" content="说过的、敲过的，沉淀成 Agent 读得懂的本地日账。数据只存本机，MIT 开源免费。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.cnsymi.cn/deskcap/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e1014'/%3E%3Cg fill='%232dd4a7'%3E%3Crect x='14' y='15' width='36' height='5' rx='2.5'/%3E%3Crect x='17' y='25' width='30' height='5' rx='2.5'/%3E%3Crect x='17' y='35' width='30' height='5' rx='2.5'/%3E%3Crect x='14' y='45' width='36' height='5' rx='2.5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root{
+    --dark:#070b16;
+    --dark-2:#0b1322;
+    --ink:#0c1422;
+    --muted:#546378;
+    --line:#e2e8f2;
+    --bg:#f4f6fa;
+    --card:#ffffff;
+    --accent:#0b7a5c;
+    --accent-mid:#0f9d78;
+    --mint:#2dd4a7;
+    --mint-soft:#e7f8f2;
+    --indigo:#686be6;
+    --warn:#c27803;
+    --radius:18px;
+    --wrap:1280px;
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Segoe UI",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  img{max-width:100%;display:block}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit}
+  h1,h2,h3,p{margin:0}
+  h1,h2,.panel-copy h3{text-wrap:balance}
+  :focus-visible{outline:2px solid #2dd4a7;outline-offset:3px;border-radius:6px}
+  .wrap{width:min(calc(100% - 48px),var(--wrap));margin:0 auto}
+  @media (min-width:1600px){:root{--wrap:1380px}}
+  .skip{position:absolute;left:16px;top:-80px;z-index:200;background:#fff;color:var(--ink);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(7,11,22,.25);transition:top .2s}
+  .skip:focus{top:16px}
+
+  /* Header */
+  .site-header{position:fixed;inset:0 0 auto 0;z-index:60;transition:background .25s,border-color .25s,backdrop-filter .25s;border-bottom:1px solid transparent}
+  .site-header.is-scrolled{background:rgba(7,11,22,.88);border-bottom-color:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  .header-inner{height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .brand{display:inline-flex;align-items:center;gap:11px;color:#fff;flex:none}
+  .brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(145deg,#2dd4a7,#0f9d78);display:grid;place-items:center;color:#05281e;box-shadow:0 6px 18px rgba(45,212,167,.3)}
+  .brand-mark svg{width:21px;height:21px}
+  .brand-text{display:flex;flex-direction:column;line-height:1.2}
+  .brand-text strong{font-size:15px;font-weight:700;letter-spacing:.01em}
+  .brand-text small{font-size:11px;color:rgba(214,236,230,.64);letter-spacing:.06em;margin-top:2px}
+  .site-nav{display:flex;align-items:center;gap:28px}
+  .site-nav a{color:rgba(236,242,255,.78);font-size:14px;transition:color .2s;white-space:nowrap}
+  .site-nav a:hover{color:#fff}
+  .header-actions{display:flex;align-items:center;gap:10px;flex:none}
+  .menu-btn{display:none;width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);align-items:center;justify-content:center;color:#fff;cursor:pointer}
+  .menu-btn svg{width:20px;height:20px}
+
+  /* Buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px 20px;font-size:14.5px;font-weight:600;line-height:1.2;border:1px solid transparent;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s,color .2s;white-space:nowrap}
+  .btn svg{width:16px;height:16px;flex:none}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-primary{background:linear-gradient(135deg,#2dd4a7,#17b78b);color:#04261c;box-shadow:0 12px 32px rgba(45,212,167,.26)}
+  .btn-primary:hover{box-shadow:0 16px 40px rgba(45,212,167,.36)}
+  .btn-secondary{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);color:#eef3ff}
+  .btn-secondary:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.26)}
+  .btn-ghost{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#edf2ff;font-weight:500}
+  .btn-ghost:hover{background:rgba(255,255,255,.1)}
+  .btn-sm{padding:9px 14px;font-size:13px;border-radius:10px}
+
+  /* Hero */
+  .hero{position:relative;background:var(--dark);color:#f5f8ff;padding:146px 0 0;overflow:hidden;isolation:isolate}
+  .hero-bg{position:absolute;inset:0;z-index:-1;background:
+    radial-gradient(780px 380px at 50% 2%,rgba(45,212,167,.22),transparent 68%),
+    radial-gradient(560px 340px at 86% 36%,rgba(104,107,230,.16),transparent 70%),
+    radial-gradient(520px 320px at 12% 42%,rgba(45,212,167,.10),transparent 72%),
+    linear-gradient(180deg,#070b16 0%,#08111b 62%,#070b16 100%)}
+  .hero-bg::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 75% 56% at 50% 22%,#000 30%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 75% 56% at 50% 22%,#000 30%,transparent 100%)}
+  .hero-copy{max-width:920px;margin:0 auto;text-align:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:12.5px;letter-spacing:.03em;color:rgba(224,242,236,.86)}
+  .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:#2dd4a7;box-shadow:0 0 0 4px rgba(45,212,167,.14);flex:none}
+  .eyebrow-text{min-width:0}
+  .hero h1{margin-top:26px;font-size:clamp(36px,5.6vw,68px);line-height:1.12;letter-spacing:-.03em;font-weight:800}
+  .hero h1 .grad{display:inline-block;background:linear-gradient(94deg,#5eead4 0%,#d9fff5 48%,#a5b4fc 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-sub{max-width:780px;margin:24px auto 0;font-size:clamp(15.5px,1.7vw,18px);line-height:1.8;color:rgba(214,227,244,.82)}
+  .hero-note{margin-top:12px;font-size:13.5px;color:rgba(153,206,192,.88);letter-spacing:.02em}
+  .hero-cta{margin-top:32px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .hero-shot{max-width:1220px;margin:56px auto 0;position:relative}
+  .hero-shot::before{content:"";position:absolute;inset:-1px;border-radius:22px;background:linear-gradient(140deg,rgba(45,212,167,.48),rgba(255,255,255,.06) 34%,rgba(104,107,230,.32));z-index:-1;filter:blur(18px);opacity:.55;transform:translateY(14px)}
+  .browser{border:1px solid rgba(255,255,255,.14);border-radius:18px;background:#0c1326;box-shadow:0 40px 110px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.03) inset;overflow:hidden}
+  .browser-bar{height:44px;display:flex;align-items:center;gap:12px;padding:0 16px;background:linear-gradient(180deg,#141d35,#0e162b);border-bottom:1px solid rgba(255,255,255,.08)}
+  .browser-dots{display:flex;gap:6px;flex:none}
+  .browser-dots i{display:block;width:10px;height:10px;border-radius:50%;background:#3a4664}
+  .browser-dots i:nth-child(1){background:#ff6b5f}
+  .browser-dots i:nth-child(2){background:#ffbf47}
+  .browser-dots i:nth-child(3){background:#3dce71}
+  .browser-url{flex:1;max-width:360px;margin:0 auto;height:26px;border-radius:8px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:rgba(220,230,250,.68);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+  .browser-url svg{width:11px;height:11px;flex:none}
+  .browser-tag{font-size:11.5px;color:#7ee8c8;flex:none;letter-spacing:.03em}
+  .hero-open{position:relative;display:block;width:100%;padding:0 0 36px;border:0;background:#0a1122;cursor:zoom-in;overflow:hidden;text-align:left}
+  .hero-open img{width:100%;height:auto;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .hero-open:hover img{transform:scale(1.01)}
+  .shot-hint{position:absolute;right:14px;bottom:5px;display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:rgba(7,12,24,.78);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:12.5px;letter-spacing:.02em;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .2s}
+  .hero-open:hover .shot-hint{background:rgba(15,157,120,.92)}
+  .shot-hint svg{width:13px;height:13px}
+  .hero-shot figcaption{margin-top:14px;text-align:center;font-size:12.5px;color:rgba(168,196,214,.76);letter-spacing:.02em}
+  .hero-metrics{margin-top:54px;border-top:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:repeat(4,1fr);padding:30px 0 44px}
+  .metric{text-align:center;padding:0 18px;border-left:1px solid rgba(255,255,255,.08)}
+  .metric:first-child{border-left:0}
+  .metric b{display:block;font-size:clamp(23px,2.5vw,32px);line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+  .metric span{display:block;margin-top:7px;font-size:12.5px;color:rgba(178,205,226,.74);letter-spacing:.03em}
+
+  /* Section heads */
+  .section{padding:104px 0}
+  .section-head{max-width:740px}
+  .kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.15em;color:var(--accent);margin-bottom:14px}
+  .section-head h2{font-size:clamp(29px,3.4vw,42px);line-height:1.18;letter-spacing:-.025em;font-weight:800}
+  .section-head p{margin-top:16px;font-size:16.5px;line-height:1.8;color:var(--muted)}
+
+  /* Tour */
+  .tour{background:var(--bg)}
+  .tour-layout{display:grid;grid-template-columns:326px minmax(0,1fr);gap:26px;align-items:start;margin-top:44px}
+  .tour-tabs{display:flex;flex-direction:column;gap:8px;position:sticky;top:92px}
+  .tour-tab{position:relative;display:flex;gap:13px;width:100%;text-align:left;padding:18px 16px 18px 18px;border:1px solid transparent;border-radius:14px;background:transparent;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
+  .tour-tab:hover{background:rgba(255,255,255,.7)}
+  .tour-tab.is-active{background:#fff;border-color:#d5ece4;box-shadow:0 10px 30px rgba(15,23,42,.07)}
+  .tour-tab.is-active::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,#2dd4a7,#0f9d78)}
+  .tour-tab .idx{font-size:11.5px;font-weight:700;color:var(--accent);letter-spacing:.06em;padding-top:3px;font-variant-numeric:tabular-nums;flex:none}
+  .tour-tab strong{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.4}
+  .tour-tab small{display:block;margin-top:4px;font-size:12.8px;line-height:1.6;color:var(--muted)}
+  .tour-stage-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 20px 60px rgba(15,23,42,.07)}
+  .tour-panel[hidden]{display:none}
+  .tour-stage{display:block;position:relative;width:100%;padding:38px 12px;border:0;border-radius:14px;background:#0e1014;cursor:zoom-in;overflow:hidden;text-align:left;min-height:240px}
+  .tour-stage::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);pointer-events:none}
+  .stage-img{width:100%;height:auto;max-height:600px;object-fit:contain;border-radius:9px;background:#0e1014}
+  .stage-count{position:absolute;left:14px;top:7px;padding:5px 10px;border-radius:999px;background:rgba(7,12,24,.72);border:1px solid rgba(255,255,255,.14);color:#e9efff;font-size:11.5px;letter-spacing:.04em;font-variant-numeric:tabular-nums;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .zoom-pill{position:absolute;right:14px;bottom:5px;display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:rgba(7,12,24,.78);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:12px;letter-spacing:.02em;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .2s}
+  .tour-stage:hover .zoom-pill{background:rgba(15,157,120,.92)}
+  .zoom-pill svg{width:13px;height:13px}
+  .panel-meta{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;padding:18px 8px 6px}
+  .panel-copy{min-width:0}
+  .panel-copy h3{font-size:19px;line-height:1.4;font-weight:700;letter-spacing:-.01em}
+  .panel-copy p{margin-top:7px;font-size:14px;line-height:1.75;color:var(--muted);max-width:660px}
+  .thumbs{display:flex;gap:8px;flex:none;align-items:center}
+  .thumb{width:68px;height:46px;padding:0;border:2px solid transparent;border-radius:8px;background:#0e1014;overflow:hidden;cursor:pointer;opacity:.56;transition:opacity .2s,border-color .2s,transform .2s}
+  .thumb:hover{opacity:.9;transform:translateY(-1px)}
+  .thumb.is-active{opacity:1;border-color:var(--accent-mid);box-shadow:0 0 0 2px rgba(15,157,120,.16)}
+  .thumb img{width:100%;height:100%;object-fit:cover;object-position:center}
+
+  /* Features */
+  .features{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .features .section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;max-width:none}
+  .features .section-head > div:first-child{max-width:680px}
+  .stack-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:440px}
+  .stack-chips span{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:#f6fbf9;font-size:12px;color:#47586e;white-space:nowrap}
+  .features-grid{margin-top:42px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .feature{border:1px solid var(--line);border-radius:16px;padding:24px 20px;background:linear-gradient(180deg,#fff,#fbfdfd);transition:transform .22s,border-color .22s,box-shadow .22s}
+  .feature:hover{transform:translateY(-3px);border-color:#bfe8da;box-shadow:0 16px 36px rgba(15,23,42,.07)}
+  .feature-icon{width:40px;height:40px;border-radius:11px;background:var(--mint-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:16px}
+  .feature-icon svg{width:20px;height:20px}
+  .feature h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .feature p{margin-top:8px;font-size:13.5px;line-height:1.78;color:var(--muted)}
+  .feature p code{font-family:var(--mono);font-size:12px;background:var(--mint-soft);padding:1px 5px;border-radius:4px;color:var(--accent)}
+
+  .flow-wrap{margin-top:34px;border:1px solid #d7ebe4;border-radius:18px;background:linear-gradient(135deg,#f3fbf8,#f6f8ff);padding:26px 24px}
+  .flow-title{font-size:14px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin-bottom:18px}
+  .flow-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:0}
+  .flow-step{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .flow-step:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--accent-mid);font-weight:800;font-size:15px;z-index:2}
+  .flow-step b{display:block;font-size:14.5px;color:var(--ink)}
+  .flow-step span{display:block;margin-top:5px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+
+  /* Start */
+  .start{position:relative;background:var(--dark);color:#f5f8ff;overflow:hidden}
+  .start::before{content:"";position:absolute;inset:0;background:radial-gradient(720px 400px at 18% 8%,rgba(45,212,167,.18),transparent 68%),radial-gradient(520px 320px at 90% 80%,rgba(104,107,230,.14),transparent 72%);pointer-events:none}
+  .start .wrap{position:relative}
+  .start .section-head{max-width:800px}
+  .start .kicker{color:#5eead4}
+  .start .section-head p{color:rgba(199,218,238,.8)}
+  .dl-grid{margin-top:42px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .dl-card{border:1px solid rgba(255,255,255,.13);border-radius:18px;padding:26px 24px;background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.025));display:flex;flex-direction:column;gap:10px}
+  .dl-os{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .dl-os strong{font-size:18px;color:#fff}
+  .dl-badge{font-size:11.5px;padding:4px 10px;border-radius:999px;background:rgba(45,212,167,.14);color:#6ee7c4;border:1px solid rgba(45,212,167,.25);white-space:nowrap}
+  .dl-file{font-family:var(--mono);font-size:13px;color:#a5f3dc;word-break:break-all}
+  .dl-desc{font-size:13.5px;line-height:1.7;color:rgba(199,214,240,.78);min-height:46px}
+  .dl-meta{font-size:12.5px;color:rgba(168,188,222,.68)}
+  .dl-card .btn{margin-top:8px;width:100%}
+  .dl-more{margin-top:16px;text-align:center;font-size:13.5px;color:rgba(178,202,230,.76)}
+  .dl-more a{color:#6ee7c4;text-decoration:underline;text-underline-offset:4px}
+  .start-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:24px;margin-top:30px;align-items:stretch}
+  .terminal{border:1px solid rgba(255,255,255,.13);border-radius:16px;background:#0a1122;overflow:hidden;box-shadow:0 26px 70px rgba(0,0,0,.42);display:flex;flex-direction:column}
+  .terminal-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025)}
+  .terminal-bar .browser-dots i{width:9px;height:9px}
+  .terminal-bar span{font-size:12px;color:rgba(191,207,236,.68);font-family:var(--mono)}
+  .copy-btn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dfe8fb;font-size:12px;cursor:pointer;transition:background .2s,border-color .2s}
+  .copy-btn:hover{background:rgba(255,255,255,.1)}
+  .copy-btn.is-copied{border-color:rgba(45,212,167,.5);background:rgba(45,212,167,.12);color:#6ee7c4}
+  .copy-btn svg{width:13px;height:13px}
+  .terminal pre{margin:0;padding:20px;overflow-x:auto;font-family:var(--mono);font-size:12.8px;line-height:1.95;color:#d9e4fa;tab-size:2}
+  .terminal code{font-family:inherit}
+  .c{color:#7185aa}.g{color:#5eead4}.y{color:#ffc37d}.b{color:#a5b4fc}
+  .start-side{border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));display:flex;flex-direction:column}
+  .start-side h3{font-size:17px;font-weight:700}
+  .check-list{list-style:none;padding:0;margin:16px 0 22px;display:flex;flex-direction:column;gap:13px}
+  .check-list li{display:flex;gap:10px;font-size:13.5px;line-height:1.7;color:rgba(214,226,246,.86)}
+  .check-list svg{width:17px;height:17px;flex:none;margin-top:3px;color:#2dd4a7}
+  .check-list code{font-family:var(--mono);font-size:12px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.08);color:#d6fff1;word-break:break-all}
+  .side-actions{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap}
+  .build-details{margin-top:22px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}
+  .build-details summary{cursor:pointer;padding:14px 18px;font-size:14px;font-weight:600;color:#d9e8ff;list-style:none;display:flex;align-items:center;justify-content:space-between}
+  .build-details summary::-webkit-details-marker{display:none}
+  .build-details summary::after{content:"+";color:#5eead4;font-size:18px}
+  .build-details[open] summary::after{content:"−"}
+  .build-details pre{margin:0;padding:0 18px 18px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.9;color:#d9e4fa}
+  .trust-note{margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.09);font-size:12.5px;color:rgba(159,183,214,.78);display:flex;gap:9px;align-items:flex-start;line-height:1.75}
+  .trust-note svg{width:16px;height:16px;flex:none;margin-top:3px;color:#5eead4}
+
+  /* Footer */
+  .site-footer{background:#050810;color:rgba(190,205,232,.74);border-top:1px solid rgba(255,255,255,.07);padding:34px 0 32px}
+  .footer-top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  .footer-brand{display:flex;align-items:center;gap:10px;color:#eff4ff;font-size:14px;font-weight:600}
+  .footer-brand .brand-mark{width:28px;height:28px;border-radius:8px}
+  .footer-brand .brand-mark svg{width:17px;height:17px}
+  .footer-brand small{font-weight:400;color:rgba(170,189,223,.64);font-size:12px;margin-left:4px}
+  .footer-links{display:flex;gap:20px;flex-wrap:wrap;font-size:13px}
+  .footer-links a{transition:color .2s}
+  .footer-links a:hover{color:#fff}
+  .footer-base{margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:8px;font-size:12px;color:rgba(143,162,196,.66);line-height:1.75}
+  .footer-meta-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .footer-base a{color:rgba(190,207,240,.86)}
+  .footer-base a:hover{color:#fff}
+
+  /* Lightbox */
+  .lightbox{position:fixed;inset:0;z-index:120;background:rgba(4,8,17,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:28px;opacity:0;transition:opacity .18s ease}
+  .lightbox.is-open{opacity:1}
+  .lightbox[hidden]{display:none}
+  .lb-inner{width:min(1360px,100%);max-height:100%;display:flex;flex-direction:column;gap:14px}
+  .lb-frame{border-radius:14px;overflow:hidden;background:#0a1020;border:1px solid rgba(255,255,255,.14);box-shadow:0 40px 120px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+  .lb-frame img{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 190px);object-fit:contain}
+  .lb-meta{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;color:#fff}
+  .lb-meta h3{font-size:16px;font-weight:600}
+  .lb-meta p{margin-top:4px;font-size:13px;color:rgba(190,206,235,.8);line-height:1.65;max-width:860px}
+  .lb-tag{flex:none;font-size:11.5px;color:#6ee7c4;border:1px solid rgba(45,212,167,.3);border-radius:999px;padding:5px 10px;white-space:nowrap}
+  .lb-close{position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .2s;z-index:2}
+  .lb-close:hover{background:rgba(255,255,255,.18)}
+  .lb-close svg{width:20px;height:20px}
+  body.lb-open{overflow:hidden}
+
+  /* Responsive */
+  @media (max-width:1120px){
+    .features-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .tour-layout{grid-template-columns:1fr}
+    .tour-tabs{position:static;flex-direction:row;overflow-x:auto;gap:8px;padding-bottom:4px;scrollbar-width:none;scroll-snap-type:x proximity}
+    .tour-tabs::-webkit-scrollbar{display:none}
+    .tour-tab{flex:0 0 250px;background:rgba(255,255,255,.58);border-color:var(--line);scroll-snap-align:start}
+    .tour-tab.is-active::before{display:none}
+    .flow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .flow-step::after{display:none}
+    .flow-step:last-child{grid-column:1/-1}
+  }
+  @media (max-width:960px){
+    .dl-grid{grid-template-columns:1fr}
+    .dl-desc{min-height:0}
+    .start-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:860px){
+    .section{padding:80px 0}
+    .hero{padding-top:122px}
+    .hero-metrics{grid-template-columns:repeat(2,1fr);gap:26px 0}
+    .metric:nth-child(3){border-left:0}
+    .features .section-head{flex-direction:column;align-items:flex-start}
+    .stack-chips{justify-content:flex-start}
+    .panel-meta{flex-direction:column;gap:14px}
+    .browser-tag{display:none}
+  }
+  @media (max-width:760px){
+    .wrap{width:min(calc(100% - 32px),var(--wrap))}
+    .section-head h2{font-size:26px}
+    .section-head p{font-size:15px}
+    .menu-btn{display:inline-flex}
+    .site-nav{position:fixed;left:16px;right:16px;top:76px;flex-direction:column;align-items:stretch;gap:4px;padding:10px;border-radius:14px;background:rgba(9,15,30,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.5);display:none}
+    .site-nav.is-open{display:flex}
+    .site-nav a{padding:12px 14px;border-radius:9px;font-size:15px}
+    .site-nav a:hover{background:rgba(255,255,255,.07)}
+    .header-actions .btn-ghost{padding:8px 11px}
+    .header-actions .btn-ghost .btn-label-long{display:none}
+    .hero-sub{font-size:15px}
+    .hero-note{font-size:12.5px}
+    .hero-cta .btn{flex:1 1 auto}
+    .hero-shot{margin-top:40px}
+    .browser-bar{height:38px;padding:0 12px}
+    .browser-url{font-size:10.5px}
+    .hero-metrics{padding:24px 0 34px}
+    .metric{padding:0 8px}
+    .metric b{font-size:23px}
+    .metric span{font-size:11.5px}
+    .stage-img{max-height:none}
+    .tour-stage{padding:32px 6px}
+    .zoom-pill{right:10px;bottom:4px;font-size:11px;padding:4px 8px}
+    .stage-count{left:10px;top:5px;font-size:10.5px;padding:3px 8px}
+    .thumbs{flex-wrap:wrap}
+    .features-grid{grid-template-columns:1fr}
+    .flow-steps{grid-template-columns:1fr}
+    .flow-step:last-child{grid-column:auto}
+    .terminal pre{font-size:12px;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .lb-inner{gap:10px}
+    .lb-meta{flex-direction:column;gap:8px}
+    .lb-tag{display:none}
+    .lightbox{padding:12px}
+  }
+  @media (max-width:420px){
+    .eyebrow{font-size:11px;padding:6px 10px;gap:7px;letter-spacing:0}
+    .hero h1{font-size:29px}
+    .brand-text small{display:none}
+    .hero-cta .btn{width:100%}
+    .tour-tab{flex-basis:216px}
+    .footer-top{align-items:flex-start;flex-direction:column}
+    .dl-card{padding:22px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="site-header" id="header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="DeskCap 首页">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="3.5" width="16" height="2.4" rx="1.2"/><rect x="5.5" y="8.5" width="13" height="2.4" rx="1.2"/><rect x="5.5" y="13.5" width="13" height="2.4" rx="1.2"/><rect x="4" y="18.5" width="16" height="2.4" rx="1.2"/></svg></span>
+      <span class="brand-text"><strong>DeskCap</strong><small>本机采集 · 输入法 · 知识沉淀</small></span>
+    </a>
+    <nav class="site-nav" id="siteNav" aria-label="主导航">
+      <a href="#tour">界面预览</a>
+      <a href="#features">核心优势</a>
+      <a href="#start">免费下载</a>
+      <a href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener">GitHub 仓库</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener" aria-label="在 GitHub 查看 DeskCap 源码">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.57 22.02c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.64 1.22 3.28.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.24 1.16-3.03-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.8 1.16 3.03 0 4.33-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.78.54A11.3 11.3 0 0 0 12 .7Z"/></svg>
+        <span class="btn-label-long">GitHub 开源</span>
+      </a>
+      <button class="menu-btn" id="menuBtn" type="button" aria-controls="siteNav" aria-expanded="false" aria-label="打开导航">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Hero -->
+  <section class="hero" id="top">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot" aria-hidden="true"></span><span class="eyebrow-text">MIT 开源免费 · DeskCap 1.0.7 / <span style="white-space:nowrap">DeskCapIME 1.0.3</span></span></div>
+        <h1>说过的、敲过的，<br><span class="grad">沉淀成 Agent 读得懂的日账</span></h1>
+        <p class="hero-sub">DeskCap 把键盘输入、语音转成的文字、剪贴板与窗口焦点记录成本机日账；macOS 另配 Rime 内核拼音输入法，把上屏汉字直接写进日账，再通过带鉴权与双层脱敏的本地 HTTP API 交给你的智能体。</p>
+        <p class="hero-note">数据只存本机，不上传云端 · 鼠标单击默认只统计 · 语音文本无需麦克风模型</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/symi-daguo/deskcap/releases/tag/v1.0.7" target="_blank" rel="noopener">
+            免费下载 v1.0.7
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></svg>
+          </a>
+          <a class="btn btn-secondary" href="#tour">先看界面预览</a>
+          <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.57 22.02c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.64 1.22 3.28.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.24 1.16-3.03-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.8 1.16 3.03 0 4.33-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.78.54A11.3 11.3 0 0 0 12 .7Z"/></svg>查看开源仓库</a>
+        </div>
+      </div>
+
+      <figure class="hero-shot">
+        <div class="browser">
+          <div class="browser-bar">
+            <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="browser-url">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              DeskCap 工作台 · 本地运行（127.0.0.1）
+            </span>
+            <span class="browser-tag">界面布局示意 · 中性演示数据</span>
+          </div>
+          <button class="hero-open" type="button" data-lightbox data-title="DeskCap 工作台 · 实时文本流（深色）" data-desc="按真实工作台界面绘制：语音转写文本、输入法上屏汉字、键盘输入与剪贴板统一沉淀到本地日账，全文完整显示不加省略号。图中均为虚构演示数据。">
+            <img src="assets/workbench-dark.svg" width="1440" height="900" alt="DeskCap 工作台深色界面示意：实时文本流、当前前台状态、点击聚合统计与小时分布" fetchpriority="high">
+            <span class="shot-hint">点击放大
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8v6M8 11h6"/></svg>
+            </span>
+          </button>
+        </div>
+        <figcaption>按 DeskCap 真实工作台布局绘制 · 全部使用虚构演示数据，不含任何真实采集内容 · 点击可放大</figcaption>
+      </figure>
+
+      <div class="hero-metrics" aria-label="项目关键指标">
+        <div class="metric"><b>MIT</b><span>自研代码开源 · 免费使用</span></div>
+        <div class="metric"><b>33–70 MB</b><span>桌面端实测常驻内存区间</span></div>
+        <div class="metric"><b>0 上传</b><span>数据只存本机 · 无云遥测</span></div>
+        <div class="metric"><b>9 个</b><span>本地 HTTP API（8 只读 + 1 本机上报）</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UI Preview -->
+  <section class="section tour" id="tour">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">UI PREVIEW · 界面预览</span>
+        <h2>先看清楚它长什么样，再决定要不要装</h2>
+        <p>以下按 DeskCap 真实界面的组件结构、色板与文案风格绘制，全部使用中性虚构数据。点击左侧场景切换，点击大图可全屏放大。</p>
+      </div>
+
+      <div class="tour-layout">
+        <div class="tour-tabs" role="tablist" aria-label="界面场景">
+          <button class="tour-tab is-active" id="tab-workbench" type="button" role="tab" aria-selected="true" aria-controls="panel-workbench" tabindex="0">
+            <span class="idx">01</span>
+            <span><strong>工作台总览</strong><small>实时文本流完整显示；24 小时时间轴与深浅色主题切换</small></span>
+          </button>
+          <button class="tour-tab" id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">
+            <span class="idx">02</span>
+            <span><strong>设置与排除规则</strong><small>单击默认只统计、截屏默认关闭、排除应用与磁盘上限</small></span>
+          </button>
+          <button class="tour-tab" id="tab-agent" type="button" role="tab" aria-selected="false" aria-controls="panel-agent" tabindex="-1">
+            <span class="idx">03</span>
+            <span><strong>Agent 接入与脱敏</strong><small>内置 Skill 一键复制、只读契约、API 出口脱敏规则</small></span>
+          </button>
+          <button class="tour-tab" id="tab-ime" type="button" role="tab" aria-selected="false" aria-controls="panel-ime" tabindex="-1">
+            <span class="idx">04</span>
+            <span><strong>DeskCapIME 输入法</strong><small>Rime 内核、英文释词、候选贴字跟随、汉字直采</small></span>
+          </button>
+        </div>
+
+        <div class="tour-stage-card">
+          <section class="tour-panel" id="panel-workbench" role="tabpanel" aria-labelledby="tab-workbench">
+            <button class="tour-stage" type="button" aria-label="放大查看工作台截图">
+              <img class="stage-img" src="assets/workbench-dark.svg" width="1440" height="900" alt="DeskCap 深色工作台实时流界面示意" loading="lazy" decoding="async">
+              <span class="stage-count">1 / 2</span>
+              <span class="zoom-pill">放大查看 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8v6M8 11h6"/></svg></span>
+            </button>
+            <div class="panel-meta">
+              <div class="panel-copy">
+                <h3 class="shot-title">工作台 · 深色实时流</h3>
+                <p class="shot-desc">顶部实时显示采集时长、事件数与内存占用；左侧实时流把语音文本、输入法汉字、键盘与剪贴板放在一起完整显示，右侧展示前台应用状态与聚合统计（演示数据）。</p>
+              </div>
+              <div class="thumbs" aria-label="工作台主题切换">
+                <button class="thumb is-active" type="button" aria-pressed="true" aria-label="查看深色实时流" data-title="工作台 · 深色实时流" data-desc="顶部实时显示采集时长、事件数与内存占用；左侧实时流把语音文本、输入法汉字、键盘与剪贴板放在一起完整显示，右侧展示前台应用状态与聚合统计（演示数据）。">
+                  <img src="assets/workbench-dark.svg" width="1440" height="900" alt="深色工作台缩略图" loading="lazy">
+                </button>
+                <button class="thumb" type="button" aria-pressed="false" aria-label="查看浅色时间轴" data-title="工作台 · 浅色 24 小时时间轴" data-desc="浅色主题下按 24 小时时间轴回看键盘、语音与剪贴板活跃分布，下方按日期完整显示正文，不加省略号，也可导出本机时间切片（演示数据）。">
+                  <img src="assets/workbench-light.svg" width="1440" height="900" alt="浅色时间轴缩略图" loading="lazy">
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="tour-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+            <button class="tour-stage" type="button" aria-label="放大查看设置页">
+              <img class="stage-img" src="assets/settings.svg" width="1440" height="900" alt="DeskCap 设置页示意：点击只统计开关、排除应用与存储维护" loading="lazy" decoding="async">
+              <span class="stage-count">1 / 1</span>
+              <span class="zoom-pill">放大查看 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8v6M8 11h6"/></svg></span>
+            </button>
+            <div class="panel-meta">
+              <div class="panel-copy">
+                <h3 class="shot-title">设置 · 默认就给伙伴配好安全边界</h3>
+                <p class="shot-desc">「记录逐条点击明细」默认关闭，单击只每 60 秒聚合成一条计数；截图像素默认关闭，方向键不进正文；支持排除应用与采集时段，磁盘默认上限 1 GB，后台每 6 小时自动清理（演示数据）。</p>
+              </div>
+              <div class="thumbs" aria-label="设置截图列表">
+                <button class="thumb is-active" type="button" aria-pressed="true" aria-label="查看设置页">
+                  <img src="assets/settings.svg" width="1440" height="900" alt="设置页缩略图" loading="lazy">
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="tour-panel" id="panel-agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
+            <button class="tour-stage" type="button" aria-label="放大查看 Agent 页">
+              <img class="stage-img" src="assets/agent.svg" width="1440" height="900" alt="DeskCap Agent 页示意：内置 Skill、只读契约与出口脱敏" loading="lazy" decoding="async">
+              <span class="stage-count">1 / 1</span>
+              <span class="zoom-pill">放大查看 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8v6M8 11h6"/></svg></span>
+            </button>
+            <div class="panel-meta">
+              <div class="panel-copy">
+                <h3 class="shot-title">Agent · 只给 API，Skill 里写死脱敏规则</h3>
+                <p class="shot-desc">Agent 页签内置一键复制的 Skill 文本：先读 summary 再按需拉正文、只取 data.text、严禁拉点击明细流；API 出口已脱敏密钥、手机号、身份证和银行卡，Agent 入库前按 Skill 做二次脱敏。</p>
+              </div>
+              <div class="thumbs" aria-label="Agent 截图列表">
+                <button class="thumb is-active" type="button" aria-pressed="true" aria-label="查看 Agent 页">
+                  <img src="assets/agent.svg" width="1440" height="900" alt="Agent 页缩略图" loading="lazy">
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="tour-panel" id="panel-ime" role="tabpanel" aria-labelledby="tab-ime" hidden>
+            <button class="tour-stage" type="button" aria-label="放大查看输入法候选框">
+              <img class="stage-img" src="assets/ime.svg" width="1440" height="900" alt="DeskCapIME 拼音输入法候选框示意：英文释词与贴字跟随" loading="lazy" decoding="async">
+              <span class="stage-count">1 / 1</span>
+              <span class="zoom-pill">放大查看 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8v6M8 11h6"/></svg></span>
+            </button>
+            <div class="panel-meta">
+              <div class="panel-copy">
+                <h3 class="shot-title">DeskCapIME · 上屏那一刻就是汉字</h3>
+                <p class="shot-desc">与鼠须管同为 Rime（librime）内核，IMK 原生自研前端：多字词组优先、候选英文释词（默认关闭可开启）、双向翻页与高度记忆防跳；上屏汉字通过仅本机回环的接口写入日账（演示数据）。</p>
+              </div>
+              <div class="thumbs" aria-label="输入法截图列表">
+                <button class="thumb is-active" type="button" aria-pressed="true" aria-label="查看输入法候选框">
+                  <img src="assets/ime.svg" width="1440" height="900" alt="输入法缩略图" loading="lazy">
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="section features" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="kicker">WHY DESKCAP · 核心优势</span>
+          <h2>为「本机隐私」和「Agent 协作」同时设计</h2>
+          <p>不是把原始键盘日志原样丢给 AI，而是在本地就把噪声、密码与敏感信息挡在外面，把干净的文本日账交给智能体。</p>
+        </div>
+        <div class="stack-chips" aria-label="技术栈">
+          <span>Tauri 2.13</span><span>Rust</span><span>React 19</span><span>TypeScript 7</span><span>Vite 8</span><span>librime</span><span>axum</span>
+        </div>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></div>
+          <h3>语音转成的文字也能采</h3>
+          <p>语音输入把话转成字时是「插入文本」，不敲键盘。DeskCap 直接读输入框文本增量（macOS AX / Windows UIA），不开麦克风、不跑数百 MB 的离线语音识别模型，增量内存约 0–1 MB。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 4 3-4 3v-6Z"/></svg></div>
+          <h3>上屏汉字精准（Mac 输入法）</h3>
+          <p>聊天软件在系统输入法下常只暴露拼音字母。切到 DeskCap拼音 可直接在上屏处拿到汉字写进日账，不靠拼音猜字；英文释词、词组优先、贴字跟随一样不少。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/><path d="m17 15 3 3-3 3"/></svg></div>
+          <h3>点击降噪 · 正文完整</h3>
+          <p>鼠标单击默认只统计次数（每 60 秒聚合一条 <code>click_count</code>），方向键与修饰键不进正文；工作台完整显示文本不加省略号，文本增量上限 2 万字、剪贴板 6.4 万字。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>API 与 Skill 双层脱敏</h3>
+          <p>API 出口统一脱密钥、手机号、身份证与 Luhn 校验通过的银行卡，普通长数字不误伤；路径只返回文件名，响应自带 <code>privacy</code> 规则清单；内置 Skill 再规定 Agent 二次脱敏。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
+          <h3>只读接口 · 安全边界硬</h3>
+          <p>Bearer 令牌常数时间比较，除健康检查外全部鉴权，配置接口不回传令牌。Agent 只走 HTTP API，改不了配置、停不了采集；输入法上报仅限本机回环，局域网调用返回 403。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg></div>
+          <h3>数据只存本机 · 默认少采</h3>
+          <p>无云上传、无遥测；支付、密码窗口与 DeskCap 本窗默认跳过；截图像素默认关闭；目录权限 0700，日账、日志与令牌文件 0600。局域网读取完全由你自己的令牌与防火墙控制。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div>
+          <h3>低内存 · 不磨硬盘</h3>
+          <p>桌面实测约 33–70 MB、输入法约 13–40 MB。日账只追加批量落盘，日志超限原子改名轮转，输入法词频有改动才写盘；默认保留 14 天 / 1 GB 上限，后台每 6 小时自动清理。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/></svg></div>
+          <h3>开源合规 · 技术栈够新</h3>
+          <p>自研代码 MIT 免费使用；librime 动态链接、Rime 词库运行时加载，LGPL / BSD / Apache / Unicode 许可全文随包分发。GitHub Actions 统一构建 macOS、Windows 与输入法安装包。</p>
+        </article>
+      </div>
+
+      <div class="flow-wrap">
+        <div class="flow-title">数据流向一目了然：全程在本机与你自己授权的局域网内闭环</div>
+        <ol class="flow-steps">
+          <li class="flow-step"><b>1 · 输入来源</b><span>键盘、语音插入文本、剪贴板、输入法上屏汉字、窗口焦点</span></li>
+          <li class="flow-step"><b>2 · 本机采集层</b><span>macOS EventTap / AX / IMK · Windows 钩子回退 + UIA</span></li>
+          <li class="flow-step"><b>3 · 本地日账</b><span>按天 JSONL · append-only · 文件 0600 · 自动限额清理</span></li>
+          <li class="flow-step"><b>4 · API 出口脱敏</b><span>Bearer 鉴权 · secrets+pii_v1 脱敏 · 不返回绝对路径</span></li>
+          <li class="flow-step"><b>5 · 局域网 Agent</b><span>只读调用 · 先 summary 后正文 · Skill 二次脱敏</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download & Start -->
+  <section class="section start" id="start">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">FREE &amp; OPEN · 免费开源</span>
+        <h2>免费给伙伴们用，下载即用、源码可改</h2>
+        <p>自研代码采用 MIT 开源许可证，个人学习、团队内部使用与二次开发均可免费使用（保留原始版权声明即可）。当前正式版 DeskCap 1.0.7 + DeskCapIME 1.0.3。</p>
+      </div>
+
+      <div class="dl-grid">
+        <div class="dl-card">
+          <div class="dl-os"><strong>macOS 桌面端</strong><span class="dl-badge">Apple Silicon</span></div>
+          <div class="dl-file">DeskCap_1.0.7_aarch64.dmg</div>
+          <p class="dl-desc">采集 + 本地 HTTP API。安装后授予「辅助功能」「输入监控」权限即可开始采集。</p>
+          <div class="dl-meta">大小约 6.03 MB · GitHub Actions 构建</div>
+          <a class="btn btn-primary" href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/DeskCap_1.0.7_aarch64.dmg">下载 DMG 安装包</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-os"><strong>macOS 拼音输入法</strong><span class="dl-badge">DeskCapIME 1.0.3</span></div>
+          <div class="dl-file">DeskCapIME.zip</div>
+          <p class="dl-desc">可选增强：解压得 DeskCapIME.app 放入输入法目录，需要汉字精准采集时装上它。</p>
+          <div class="dl-meta">大小约 5.27 MB · 含 Rime 词库与许可全文</div>
+          <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/DeskCapIME.zip">下载输入法 ZIP</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-os"><strong>Windows 桌面端</strong><span class="dl-badge">Windows x64</span></div>
+          <div class="dl-file">DeskCap_1.0.7_x64-setup.exe</div>
+          <p class="dl-desc">仅桌面采集与本地 API（Windows 无输入法）。Linux 暂不适配，不提供安装包。</p>
+          <div class="dl-meta">大小约 3.92 MB · NSIS 安装程序</div>
+          <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/DeskCap_1.0.7_x64-setup.exe">下载 EXE 安装包</a>
+        </div>
+      </div>
+      <p class="dl-more">国内直连下载慢时，也可把链接放到你自己的加速工具中下载 · <a href="https://github.com/symi-daguo/deskcap/releases" target="_blank" rel="noopener">查看 GitHub Releases 完整版本列表</a></p>
+
+      <div class="start-grid">
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>本机验证 &amp; Agent 调用示例</span>
+            <button class="copy-btn" id="copyBtn" type="button" aria-label="复制 API 验证命令">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>复制命令</span>
+            </button>
+          </div>
+          <pre><code id="startCmd"><span class="c"># 1. 健康检查（无需令牌，确认本机服务已启动）</span>
+curl http://127.0.0.1:8765/health
+
+<span class="c"># 2. 查看状态（令牌在「设置 → 接入」查看，每台机器不同）</span>
+<span class="b">export</span> DC_TOKEN=<span class="y">"&lt;粘贴你的令牌&gt;"</span>
+curl -H <span class="y">"Authorization: Bearer $DC_TOKEN"</span> http://127.0.0.1:8765/status
+
+<span class="c"># 3. Agent 先读当日汇总（只有统计，无正文与点击流水）</span>
+curl -H <span class="y">"Authorization: Bearer $DC_TOKEN"</span> \
+  <span class="g">"http://127.0.0.1:8765/knowledge/day/summary?date=$(date +%F)"</span>
+
+<span class="c"># 4. 需要正文时再拉（API 已自动脱敏，正文在 data.text）</span>
+curl -H <span class="y">"Authorization: Bearer $DC_TOKEN"</span> \
+  <span class="g">"http://127.0.0.1:8765/knowledge/day?date=$(date +%F)&amp;limit=200"</span></code></pre>
+        </div>
+
+        <aside class="start-side">
+          <h3>首次安装必看（含签名说明）</h3>
+          <ul class="check-list">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>macOS 桌面放行</b>：当前仓库 CI 未配 Apple 证书，安装包为 ad-hoc 签名（未公证）。拖入「应用程序」后首次请右键 →「打开」，或执行 <code>xattr -cr /Applications/DeskCap.app</code>。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>macOS 输入法安装</b>：把 <code>DeskCapIME.app</code> 拷入 <code>/Library/Input Methods/</code>（需管理员密码），执行 <code>xattr -cr</code> 放行（命令见页末说明）后注销重登，在「系统设置 → 键盘 → 输入法」添加 <b>DeskCap拼音</b>。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>局域网访问</b>：给其他设备上的 Agent 调用时，把示例中的 <code>127.0.0.1</code> 换成员工本机局域网 IP，并在本机防火墙放行 TCP 8765；切勿映射到公网。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>Windows 安装</b>：未做代码签名，SmartScreen 提示时选「更多信息 → 仍要运行」，托盘图标为圆角 SYMI 标识。</span></li>
+          </ul>
+          <div class="side-actions">
+            <a class="btn btn-primary" href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.57 22.02c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.64 1.22 3.28.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.24 1.16-3.03-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.8 10.8 0 0 1 5.64 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.8 1.16 3.03 0 4.33-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.78.54A11.3 11.3 0 0 0 12 .7Z"/></svg>前往 GitHub</a>
+            <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap/blob/main/SECURITY.md" target="_blank" rel="noopener">安全说明</a>
+          </div>
+        </aside>
+      </div>
+
+      <details class="build-details">
+        <summary>开发者：从源码自行构建（Node ≥24 · pnpm 11 · Rust stable）</summary>
+        <pre><span class="b">git clone</span> https://github.com/symi-daguo/deskcap.git
+<span class="b">cd</span> deskcap
+pnpm install --frozen-lockfile
+pnpm exec tsc --noEmit
+<span class="c"># macOS 桌面端 dmg（macOS 需 Xcode Command Line Tools）</span>
+pnpm tauri build --bundles dmg
+<span class="c"># macOS 输入法（另需 brew install librime leveldb opencc）</span>
+bash macos-ime/scripts/build-and-install.sh</pre>
+      </details>
+
+      <p class="trust-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="M12 8v5M12 16.5v.5"/></svg>
+        <span>本页界面预览均按真实界面组件绘制并使用虚构演示数据，不含任何真实采集内容。输入法放行命令示例：<code>xattr -cr "/Library/Input Methods/DeskCapIME.app"</code>。第三方组件与词库遵循各自开源许可（许可全文已随安装包分发）。</span>
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="3.5" width="16" height="2.4" rx="1.2"/><rect x="5.5" y="8.5" width="13" height="2.4" rx="1.2"/><rect x="5.5" y="13.5" width="13" height="2.4" rx="1.2"/><rect x="4" y="18.5" width="16" height="2.4" rx="1.2"/></svg></span>
+        <span>DeskCap <small>SYMI 亖米 · 本机办公采集与拼音输入法</small></span>
+      </div>
+      <nav class="footer-links" aria-label="页脚链接">
+        <a href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/symi-daguo/deskcap/releases" target="_blank" rel="noopener">版本下载</a>
+        <a href="https://github.com/symi-daguo/deskcap/blob/main/skills/deskcap/SKILL.md" target="_blank" rel="noopener">Agent Skill</a>
+        <a href="https://github.com/symi-daguo/deskcap/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="#top">返回顶部</a>
+      </nav>
+    </div>
+    <div class="footer-base">
+      <div class="footer-meta-row">
+        <span>© 2026 南京肆米科技有限公司 · DeskCap 自研代码 MIT License（免费开源使用） · 第三方商标归各自权利人所有</span>
+        <span><a href="https://www.cnsymi.cn/" target="_blank" rel="noopener">SYMI 亖米官网</a> · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">苏ICP备2023018707号-5A</a></span>
+      </div>
+      <span>本项目为独立开源软件，与微信、企业微信、Apple、Microsoft、Rime 等厂商或社区无隶属、代理或官方背书关系。请在获得授权的设备与场景中合规使用，尊重同事与他人的隐私与知情权益。</span>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+  <button class="lb-close" id="lbClose" type="button" aria-label="关闭预览">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <div class="lb-inner">
+    <div class="lb-frame"><img id="lbImg" src="assets/workbench-dark.svg" alt="界面预览"></div>
+    <div class="lb-meta">
+      <div><h3 id="lbTitle">界面预览</h3><p id="lbDesc"></p></div>
+      <span class="lb-tag">界面布局示意 · 虚构演示数据</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  /* 顶栏状态 */
+  var header = document.getElementById('header');
+  function onScroll() {
+    if (header) header.classList.toggle('is-scrolled', window.scrollY > 12);
+  }
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  /* 移动端导航 */
+  var menuBtn = document.getElementById('menuBtn');
+  var siteNav = document.getElementById('siteNav');
+  function setMenu(open) {
+    if (!siteNav || !menuBtn) return;
+    siteNav.classList.toggle('is-open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? '关闭导航' : '打开导航');
+  }
+  if (menuBtn && siteNav) {
+    menuBtn.addEventListener('click', function () {
+      setMenu(!siteNav.classList.contains('is-open'));
+    });
+    siteNav.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { setMenu(false); });
+    });
+  }
+
+  /* 截图章节 Tabs（支持方向键 / Home / End） */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tour-tab'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.tour-panel'));
+  function activateTab(tab) {
+    tabs.forEach(function (t) {
+      var active = t === tab;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+      t.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    var id = tab.getAttribute('aria-controls');
+    panels.forEach(function (p) {
+      var active = p.id === id;
+      p.hidden = !active;
+      p.classList.toggle('is-active', active);
+    });
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { activateTab(tab); });
+    tab.addEventListener('keydown', function (e) {
+      var next = null;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      if (e.key === 'Home') next = tabs[0];
+      if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) {
+        e.preventDefault();
+        next.focus();
+        activateTab(next);
+      }
+    });
+  });
+
+  /* Lightbox 灯箱 */
+  var lightbox = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  var lbTitle = document.getElementById('lbTitle');
+  var lbDesc = document.getElementById('lbDesc');
+  var lbClose = document.getElementById('lbClose');
+  var lastFocus = null;
+  var closeTimer = null;
+
+  function openLightbox(src, alt, title, desc) {
+    if (!lightbox) return;
+    lastFocus = document.activeElement;
+    if (closeTimer) { window.clearTimeout(closeTimer); closeTimer = null; }
+    lbImg.src = src;
+    lbImg.alt = alt || title || '界面预览';
+    lbTitle.textContent = title || '界面预览';
+    lbDesc.textContent = desc || '';
+    lightbox.hidden = false;
+    document.body.classList.add('lb-open');
+    window.requestAnimationFrame(function () { lightbox.classList.add('is-open'); });
+    if (lbClose) lbClose.focus();
+  }
+  function closeLightbox() {
+    if (!lightbox || lightbox.hidden) return;
+    lightbox.classList.remove('is-open');
+    document.body.classList.remove('lb-open');
+    closeTimer = window.setTimeout(function () {
+      lightbox.hidden = true;
+      if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    }, 180);
+  }
+  if (lbClose) lbClose.addEventListener('click', closeLightbox);
+  if (lightbox) {
+    lightbox.addEventListener('click', function (e) {
+      if (e.target === lightbox) closeLightbox();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (lightbox && !lightbox.hidden) closeLightbox();
+      else setMenu(false);
+      return;
+    }
+    if (e.key === 'Tab' && lightbox && !lightbox.hidden) {
+      e.preventDefault();
+      if (lbClose) lbClose.focus();
+    }
+  });
+
+  /* 章节内缩略图切换 */
+  panels.forEach(function (panel) {
+    var stage = panel.querySelector('.tour-stage');
+    var stageImg = panel.querySelector('.stage-img');
+    var countEl = panel.querySelector('.stage-count');
+    var titleEl = panel.querySelector('.shot-title');
+    var descEl = panel.querySelector('.shot-desc');
+    var thumbs = Array.prototype.slice.call(panel.querySelectorAll('.thumb'));
+    function updateCount() {
+      var idx = thumbs.findIndex(function (t) { return t.classList.contains('is-active'); });
+      if (countEl && idx >= 0) countEl.textContent = (idx + 1) + ' / ' + thumbs.length;
+    }
+    updateCount();
+    thumbs.forEach(function (thumb) {
+      thumb.addEventListener('click', function () {
+        var img = thumb.querySelector('img');
+        if (!img || !stageImg || !stage) return;
+        stageImg.src = img.currentSrc || img.src;
+        stageImg.alt = img.alt.replace('缩略图', '界面示意');
+        thumbs.forEach(function (t) {
+          var active = t === thumb;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-pressed', String(active));
+        });
+        if (titleEl && thumb.getAttribute('data-title')) titleEl.textContent = thumb.getAttribute('data-title');
+        if (descEl && thumb.getAttribute('data-desc')) descEl.textContent = thumb.getAttribute('data-desc');
+        updateCount();
+      });
+    });
+    if (stage && stageImg) {
+      stage.addEventListener('click', function () {
+        var t = titleEl ? titleEl.textContent : '界面预览';
+        var d = descEl ? descEl.textContent : '';
+        openLightbox(stageImg.currentSrc || stageImg.src, stageImg.alt, t, d);
+      });
+    }
+  });
+
+  document.querySelectorAll('[data-lightbox]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var img = btn.querySelector('img');
+      if (!img) return;
+      openLightbox(img.currentSrc || img.src, img.alt, btn.getAttribute('data-title'), btn.getAttribute('data-desc'));
+    });
+  });
+
+  /* 复制命令 */
+  var copyBtn = document.getElementById('copyBtn');
+  var startCmd = document.getElementById('startCmd');
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  if (copyBtn && startCmd) {
+    copyBtn.addEventListener('click', function () {
+      var text = startCmd.innerText;
+      var label = copyBtn.querySelector('span');
+      function done() {
+        copyBtn.classList.add('is-copied');
+        if (label) label.textContent = '已复制';
+        window.setTimeout(function () {
+          copyBtn.classList.remove('is-copied');
+          if (label) label.textContent = '复制命令';
+        }, 1800);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          if (legacyCopy(text)) done();
+        });
+      } else if (legacyCopy(text)) {
+        done();
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

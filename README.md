@@ -54,6 +54,8 @@
 
 **推荐：直接下载构建好的安装包，不用自己编译。**
 
+- **在线宣传页与界面预览**：[https://www.cnsymi.cn/deskcap/](https://www.cnsymi.cn/deskcap/)
+  （源码在仓库 `docs/showcase/`，纯静态页面，无外部脚本与第三方统计）
 - **正式版**：[Releases](https://github.com/symi-daguo/deskcap/releases)
   （打 tag 时由 CI 自动发布：macOS `.dmg` · Windows `-setup.exe` · 输入法 `DeskCapIME.zip`）
 - **最新提交的构建产物**：[Actions](https://github.com/symi-daguo/deskcap/actions)
@@ -145,7 +147,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 │   └── scripts/                  # 编译、签名、公证、装机脚本
 ├── scripts/                      # 桌面端装机、TCC 修复、图标生成脚本
 ├── skills/deskcap/               # 随应用内置给 Agent 复制的 Skill 文本（Agent 页签内可复制）
-├── docs/                         # 运维、采集、输入法文档；历史验证/审查归档在 docs/archive/
+├── docs/                         # 运维、采集、输入法文档；showcase/ 为在线宣传页（HTML + SVG 示意图）；archive/ 为归档
 ├── licenses/                     # 第三方许可全文（LGPL/GPL/Apache-2.0/BSD-3-Clause/Unicode v3）
 ├── THIRD-PARTY-NOTICES.md        # 第三方组件、来源与许可清单
 ├── SECURITY.md                   # 安全模型与数据流向核对表

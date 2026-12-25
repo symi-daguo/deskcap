@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-label="DeskCap 工作台深色主题：实时流完整显示文本、点击只统计">
+<title>DeskCap 工作台深色主题：实时流完整显示文本、点击只统计</title>
+<rect width="1440" height="900" fill="#0e1014"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#161a22"/>
+<line x1="0" y1="76" x2="1440" y2="76" stroke="#2a3040" stroke-width="1.5"/>
+<rect x="32" y="19" width="38" height="38" rx="9.12" fill="#0e1014" stroke="#2a3040" stroke-width="1"/>
+<rect x="41.12" y="28.880000000000003" width="19.76" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="42.5032" y="35.34" width="16.9936" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="42.5032" y="41.8" width="16.9936" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<rect x="41.12" y="48.260000000000005" width="19.76" height="2.85" rx="1.425" fill="#2dd4a7"/>
+<text x="84" y="46" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="22" fill="#e7eaf0" text-anchor="start" font-weight="700">DeskCap 工作台</text>
+<circle cx="268" cy="38" r="6" fill="#2dd4a7"/>
+<text x="284" y="44" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="16" fill="#98a1b3" text-anchor="start">采集中 · 已运行 02:14:36 · 事件 1,284 · 34.2 MB · 内存 54MB</text>
+<rect x="1332" y="20" width="76" height="36" rx="9" fill="none" stroke="#ef5350" stroke-width="1.4"/>
+<text x="1370.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#ef5350" text-anchor="middle" font-weight="500">停止</text>
+<rect x="1244" y="20" width="76" height="36" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1282.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="middle" font-weight="500">刷新</text>
+<rect x="1144" y="20" width="88" height="36" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1188.0" y="43" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="middle" font-weight="500">深色</text>
+<rect x="32" y="90" width="112" height="40" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<text x="88.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#e7eaf0" text-anchor="middle" font-weight="600">工作台</text>
+<text x="200.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">设置</text>
+<text x="308.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">Agent</text>
+<rect x="1236" y="96" width="109.68" height="28" rx="14.0" fill="#2dd4a7" fill-opacity="0.12"/>
+<text x="1248" y="114.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#2dd4a7" text-anchor="start" font-weight="600">1.0.7 · 正式版</text>
+<rect x="32" y="152" width="944" height="716" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="56" y="192" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">实时文本流</text>
+<text x="952" y="191" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="end">完整显示正文 · 不加省略号</text>
+<rect x="52" y="214" width="904" height="150" rx="10" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<rect x="70" y="230" width="146.4" height="28" rx="14.0" fill="#2dd4a7" fill-opacity="0.15"/>
+<text x="82" y="249.25" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#2dd4a7" text-anchor="start" font-weight="600">语音输入 · 备忘录</text>
+<text x="938" y="250" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="16" fill="#98a1b3" text-anchor="end">14:32:08</text>
+<text x="70" y="292" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">今天下午三点和门店伙伴对齐全屋智能方案的交付清单，灯光回路与窗帘控制分组核对一遍，周五</text>
+<text x="70" y="322" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">前把报价单整理好发出去。</text>
+<text x="70" y="348" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">语音转文字经输入框增量采集 · 完整记录 62 字</text>
+<rect x="52" y="378" width="904" height="150" rx="10" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<rect x="70" y="394" width="190.2" height="28" rx="14.0" fill="#5b8cff" fill-opacity="0.15"/>
+<text x="82" y="413.25" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#5b8cff" text-anchor="start" font-weight="600">DeskCap拼音 · 沟通软件</text>
+<text x="938" y="414" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="16" fill="#98a1b3" text-anchor="end">14:28:41</text>
+<text x="70" y="456" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">方案里的调光逻辑已经联调通过，开关面板、传感器和窗帘电机都能正常联动，周末可以放心安排</text>
+<text x="70" y="486" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">进场调试。</text>
+<text x="70" y="512" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">输入法上屏汉字直采 · 不是拼音猜测 · 不重复记录</text>
+<rect x="52" y="542" width="904" height="150" rx="10" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<rect x="70" y="558" width="176.4" height="28" rx="14.0" fill="#98a1b3" fill-opacity="0.15"/>
+<text x="82" y="577.25" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start" font-weight="600">键盘输入 · 代码编辑器</text>
+<text x="938" y="578" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="16" fill="#98a1b3" text-anchor="end">14:25:19</text>
+<text x="70" y="620" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">const summary = await fetchDaySummary(token, date);  // 先读当日汇总，再按需拉正文</text>
+<text x="70" y="676" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">键盘与输入框文本增量按近 3 秒窗口自动去重</text>
+<rect x="52" y="706" width="904" height="150" rx="10" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
+<rect x="70" y="722" width="146.4" height="28" rx="14.0" fill="#c792ea" fill-opacity="0.15"/>
+<text x="82" y="741.25" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#c792ea" text-anchor="start" font-weight="600">剪贴板 · 项目文档</text>
+<text x="938" y="742" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="16" fill="#98a1b3" text-anchor="end">14:21:03</text>
+<text x="70" y="784" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">门店交付核对单：1. 网关联网与固件版本核对；2. 房间与场景命名统一；3. 面板按键绑定检查；4.</text>
+<text x="70" y="814" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">客户验收单签字归档。</text>
+<text x="70" y="840" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">剪贴板长文本完整保留（上限 64,000 字）</text>
+<rect x="992" y="152" width="416" height="198" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1016" y="192" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">当前状态</text>
+<text x="1016" y="222" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#98a1b3" text-anchor="start">前台应用</text>
+<text x="1384" y="222" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#e7eaf0" text-anchor="end" font-weight="600">代码编辑器</text>
+<text x="1016" y="264" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#98a1b3" text-anchor="start">系统权限</text>
+<text x="1384" y="264" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#2dd4a7" text-anchor="end" font-weight="600">辅助功能已授权</text>
+<text x="1016" y="306" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#98a1b3" text-anchor="start">排除规则</text>
+<text x="1384" y="306" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#98a1b3" text-anchor="end" font-weight="600">密码/支付窗口自动跳过</text>
+<rect x="992" y="366" width="416" height="214" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1016" y="406" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">今日统计</text>
+<rect x="1016" y="424" width="120" height="80" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="1076" y="458" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="22" fill="#2dd4a7" text-anchor="middle" font-weight="700">8,642</text>
+<text x="1076" y="488" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="13" fill="#98a1b3" text-anchor="middle">输入字数</text>
+<rect x="1148" y="424" width="120" height="80" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="1208" y="458" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="22" fill="#2dd4a7" text-anchor="middle" font-weight="700">1,206</text>
+<text x="1208" y="488" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="13" fill="#98a1b3" text-anchor="middle">点击聚合次数</text>
+<rect x="1280" y="424" width="120" height="80" rx="9" fill="#1d222d" stroke="#2a3040" stroke-width="1"/>
+<text x="1340" y="458" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="22" fill="#2dd4a7" text-anchor="middle" font-weight="700">34 MB</text>
+<text x="1340" y="488" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="13" fill="#98a1b3" text-anchor="middle">占用磁盘</text>
+<text x="1016" y="548" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="16" fill="#e7eaf0" text-anchor="start" font-weight="600">单击只计次数 · 方向键不进正文</text>
+<rect x="992" y="596" width="416" height="272" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
+<text x="1016" y="636" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">今日时间分布</text>
+<text x="1384" y="635" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="end">summary 聚合</text>
+<text x="1016" y="698" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">输入</text>
+<rect x="1046" y="680" width="336" height="28" rx="6" fill="#1d222d"/>
+<rect x="1088.0" y="685" width="84.0" height="18" rx="4" fill="#2dd4a7"/>
+<rect x="1155.2" y="685" width="63.0" height="18" rx="4" fill="#2dd4a7"/>
+<rect x="1224.5" y="685" width="50.4" height="18" rx="4" fill="#2dd4a7"/>
+<rect x="1289.6" y="685" width="33.6" height="18" rx="4" fill="#2dd4a7"/>
+<rect x="1340.0" y="685" width="39.9" height="18" rx="4" fill="#2dd4a7"/>
+<text x="1016" y="752" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">剪贴</text>
+<rect x="1046" y="734" width="336" height="28" rx="6" fill="#1d222d"/>
+<rect x="1109.0" y="739" width="52.5" height="18" rx="4" fill="#8b8cf0"/>
+<rect x="1172.0" y="739" width="37.800000000000004" height="18" rx="4" fill="#8b8cf0"/>
+<rect x="1256.0" y="739" width="63.0" height="18" rx="4" fill="#8b8cf0"/>
+<rect x="1350.5" y="739" width="29.4" height="18" rx="4" fill="#8b8cf0"/>
+<text x="1016" y="806" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start">点击</text>
+<rect x="1046" y="788" width="336" height="28" rx="6" fill="#1d222d"/>
+<rect x="1067.0" y="793" width="105.0" height="18" rx="4" fill="#5b8cff"/>
+<rect x="1214.0" y="793" width="84.0" height="18" rx="4" fill="#5b8cff"/>
+<rect x="1319.0" y="793" width="54.6" height="18" rx="4" fill="#5b8cff"/>
+<text x="1046" y="852" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="13" fill="#98a1b3" text-anchor="start">08:00</text>
+<text x="1214.0" y="852" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="13" fill="#98a1b3" text-anchor="middle">16:00</text>
+<text x="1382" y="852" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="13" fill="#98a1b3" text-anchor="middle">24:00</text>
+</svg>
