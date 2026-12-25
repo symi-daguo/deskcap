@@ -44,7 +44,7 @@
 
 | 平台 | 状态 | 说明 |
 |---|---|---|
-| macOS | **正式版** | 采集 + `DeskCapIME` 输入法；CI 构建 + Developer ID 签名 + Apple 公证 |
+| macOS | **正式版** | 采集 + `DeskCapIME` 输入法；CI（`macos-15` arm64）构建（签名方式取决于是否配置 Apple Secrets，见下） |
 | Windows x64 | **正式版** | 仅采集；无输入法（Windows 输入法需 TSF COM DLL，未实现） |
 | Linux | **暂不支持** | 代码保留部分适配分支，但**未验证、不提供安装包、CI 不构建** |
 
@@ -78,9 +78,11 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
      http://127.0.0.1:8765/status          # state / mem_mb / accessibility_ok ...
 ```
 
-> 正式 Release 的 macOS 包由维护者 CI 走 **Developer ID 签名 + Apple 公证**（双击即可安装）。
-> 如果你从 Actions 下载的是未配证书的构建（ad-hoc 签名），首次打开被拦截时：右键 → 打开，
-> 或在「系统设置 → 隐私与安全性」点「仍要打开」。
+> **macOS 签名状态（如实说明）**：当前仓库未配置 Apple Developer Secrets，CI（Releases 与 Actions）
+> 产出的 `.dmg` 与 `DeskCapIME.zip` 均为 **ad-hoc 签名（未公证）**。首次打开被 Gatekeeper 拦截时：
+> 右键 →「打开」（或在「系统设置 → 隐私与安全性」点「仍要打开」），或在终端执行
+> `xattr -cr /Applications/DeskCap.app`。若后续在仓库 Secrets 配齐 5 项 Apple 凭据
+> （见 `releases/README.md`），CI 会自动切换为 **Developer ID 签名 + Apple 公证**。
 
 ### Windows 安装
 

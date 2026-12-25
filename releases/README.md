@@ -23,11 +23,11 @@
 
 ## 签名状态
 
-- **正式 Release**：维护者仓库已配 Apple 凭据 → macOS 包为 **Developer ID 签名 + Apple 公证**，双击即装
-- **Fork / 未配 Secrets**：CI 回退 **ad-hoc 签名**（无证书）→ macOS 首次打开被拦截时右键「打开」，或系统设置里点「仍要打开」
-- Windows 安装包未签名 → SmartScreen 提示时「更多信息 → 仍要运行」
+- **当前仓库（未配 Apple Secrets）**：Releases 与 Actions 的 macOS 包（`.dmg` 与 `DeskCapIME.zip`）实测均为 **ad-hoc 签名、未公证**（`codesign` 显示 `Signature=adhoc`）→ macOS 首次打开被拦截时右键「打开」，或执行 `xattr -cr` 解除隔离。
+- **已配 Apple Secrets / Fork 自配凭据**：CI 自动切换为 **Developer ID 签名 + Apple 公证 + stapler 票据**，双击即装。
+- Windows 安装包未签名 → SmartScreen 提示时「更多信息 → 仍要运行」。
 
-维护者在仓库 Secrets 配好下面**五项**后，CI 自动切到 **Developer ID 签名 + Apple 公证**：
+在仓库 Secrets 配好下面**五项**后，CI 自动切到 **Developer ID 签名 + Apple 公证**：
 
 ```
 APPLE_CERTIFICATE_P12       base64 编码的 .p12

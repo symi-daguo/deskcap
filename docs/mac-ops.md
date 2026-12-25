@@ -550,3 +550,11 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
 - `/status`（HTTP）不再返回 `exe_path` 与 `current_app.path`；`segment_path`/`last_backup` 只返回文件名（实测输出 `…_1798191284.jsonl` 而非 `/Users/...`）。
 - 文本接口响应增加 `privacy`（`redaction: secrets+pii_v1`、`applied_rules` 9 条、`api_only`、`clicks_policy`、`second_pass_required`），`data.text` 经 `privacy::redact_for_agent`（密钥 + 手机号 + 身份证 + Luhn 银行卡），命中标记 `agent_redacted: true`；`/knowledge/day` 去掉 `path_hint`。
 - `skills/deskcap/SKILL.md` 同步写明：API-only（禁读本地文件）、点击只走 summary、方向键不入正文、`privacy` 字段含义与 Agent 二次脱敏代码（内网 IP / 邮箱本地部分 / 本机用户目录 / token 兜底）。
+
+### 4. CI 与 Release 核验（2026-12-25）
+
+- `cargo test` **48 passed**（含 1.0.7 点击聚合默认关闭与 Luhn 银行卡脱敏用例）；`package.json` / `tauri.conf.json` / `Cargo.toml` 版本均为 **1.0.7**。
+- CI runner 调整：桌面 `dmg` 与 `ime` 均固定在 **`macos-15`（arm64 独立池）** 原生编译，避开 `macos-latest`（macOS 26）排队 15 分钟被取消与已退役 `macos-13`；`windows-latest` 不变。三 job 秒级分配 runner。
+- **签名实测（诚实记录）**：当前仓库**未配置** `APPLE_CERTIFICATE_P12` 等 Secrets，故 CI 产出的 `DeskCap_1.0.7_aarch64.dmg` 与 `DeskCapIME.zip` 均为 **`Signature=adhoc`（未公证）**，`stapler validate` 返回无票据；`.exe` 未签名。已同步修正 README、`releases/README.md`、AGENTS.md 与 workflow Release 模板中的签名说明，并在远端 Release notes 明确告知放行方式（右键打开 / `xattr -cr`）。
+- 随包许可证实测与仓库逐字节一致：桌面 `.app` `Resources/licenses/`（5 份许可）+ `LICENSE` + `THIRD-PARTY-NOTICES.md` 共 **7 份 MD5 全匹配**；IME `.app` `Contents/Resources/` 含 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` 与 `rime-data/luna_pinyin.dict.yaml`。
+- 本机安装运行：桌面 `1.0.7`（本机 Developer ID 签名，`codesign --verify --deep --strict` 通过）与 `/Library/Input Methods/DeskCapIME.app` `1.0.3` 单实例运行；连续运行 1 小时 RSS 约 **54 MB / 23 MB**，日志 `0700`/`0600`，近 1 小时 **0 panic、0 input_worker 延迟告警**。
