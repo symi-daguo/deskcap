@@ -1229,3 +1229,17 @@ textarea:focus-visible {
     transform: none;
   }
 }
+
+/* 1.0.7 — 实时流与日账列表完整显示文本：自动换行，不做单行省略截断 */
+.feed li > span {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.nvr-list li p {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  margin: 2px 0 0;
+}

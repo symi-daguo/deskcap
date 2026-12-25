@@ -28,7 +28,7 @@ pub fn exports_dir(data_dir: &Path) -> PathBuf {
 fn is_knowledge_event(event: &CaptureEvent) -> bool {
     matches!(
         event.event_type.as_str(),
-        "typing" | "mouse_click" | "clipboard_paste" | "clipboard_copy" | "clipboard_cut"
+        "typing" | "mouse_click" | "click_count" | "clipboard_paste" | "clipboard_copy" | "clipboard_cut"
     )
 }
 
@@ -266,6 +266,12 @@ pub fn summarize_day(data_dir: &Path, day: &str) -> serde_json::Value {
             "mouse_click" => {
                 totals_click += 1;
                 slot.mouse_click += 1;
+            }
+            "click_count" => {
+                // 1.0.7 — 聚合点击计数行（默认只统计不落逐条流水）：累加 count 字段。
+                let n = ev.data.get("count").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                totals_click += n;
+                slot.mouse_click += n;
             }
             t if t.starts_with("clipboard_") => {
                 totals_clip += 1;

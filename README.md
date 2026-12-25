@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#平台支持)
 
-**DeskCap 1.0.6** · macOS 拼音输入法 **DeskCapIME 1.0.3**
+**DeskCap 1.0.7** · macOS 拼音输入法 **DeskCapIME 1.0.3**
 
 本机办公采集与智能体知识沉淀工具。把本机的键盘输入、窗口焦点、粘贴记录成**本地日账**（JSONL，只追加不重写），
 通过局域网 HTTP API 供智能体读取；macOS 另带一个基于 Rime（librime）的拼音输入法 `DeskCapIME`，上屏汉字直接进日账。
@@ -106,7 +106,9 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 | `GET /knowledge/day?date=YYYY-MM-DD&since=&limit=` | Bearer | 当天正文（仅 `typing` + `clipboard_*`，不含点击流；`limit` 上限 2000） |
 | `GET /days` | Bearer | 日账日期列表 |
 | `GET /config` | Bearer | 公开配置（**不返回 token**） |
-| `POST /ime/commit` | Bearer | DeskCapIME 上屏文本上报（`text` 非空且 ≤2000 字） |
+| `POST /ime/commit` | Bearer + **仅本机 loopback** | DeskCapIME 上屏文本上报（`text` 非空且 ≤2000 字；LAN 调用返回 403） |
+
+所有响应都带 `privacy` 字段列出本次脱敏规则（`secrets+pii_v1`），`/knowledge/day` 只返回 `typing` 与 `clipboard_*` 文本（不含 `mouse_click` / `click_count`）。
 
 ```bash
 # 读取今天的摘要
@@ -171,6 +173,10 @@ curl -H "Authorization: Bearer $TOKEN" \
 | 网络 | **仅本机 / 局域网**：API 绑定 `0.0.0.0:8765`（Bearer 鉴权）；无云上传、无遥测 |
 | 排除 | 支付 / 密码窗口默认跳过；截图像素默认关闭（`screenshot_interval_secs=0`） |
 | 写入 | 日账与会话均为 **append-only**，不反复重写同一文件 |
+| 完整性（不截断） | 1.0.7 起 UI 工作台列表/详情**完整显示文本**（不加省略号截断）；文本增量上限放宽至 2 万字、剪贴板至 6.4 万字，正常语音与文本绝不截断 |
+| 鼠标与按键 | **鼠标单击默认只统计次数**（每 60 秒/停止时聚合写 `click_count`，不存逐条点击流水；设置页可开「记录逐条点击明细」）；**方向键/修饰键不进正文**；实时流只显示文本 |
+| 访问通道 | Agent **只允许经 HTTP API（Bearer）**只读调用；`/ime/commit` 仅限本机 `127.0.0.1` loopback（LAN 调用返回 **403**） |
+| API 脱敏 | 响应自带 `privacy` 字段（`secrets+pii_v1` 规则清单）：已脱 token/密钥/密码/私钥/手机号/身份证/Luhn 银行卡，路径只给文件名；Agent 入库前须按 Skill 二次脱敏（内网 IP/邮箱/本机目录） |
 | 保留 | `retention_days=14`、`max_disk_mb=1024`；后台维护**每 6 小时自动清理**（超限先删最旧 session，再删最旧日账） |
 | 令牌 | `dc_` + UUID v4，文件权限 0600；比较为 constant-time；`/config` 与 `/health` 均不返回令牌 |
 | 文件权限 | 数据目录与日志目录 `0700`；日账 / 会话 / 日志 / 备份文件 `0600` |
@@ -254,7 +260,7 @@ Squirrel 的双向翻页（`canPageUp`/`canPageDown`）、MSIME 的翻页高度�
 pnpm install
 pnpm tauri build --bundles app && bash scripts/install-macos.sh   # 构建桌面端并安装（Developer ID）
 cargo check --manifest-path src-tauri/Cargo.toml
-cargo test  --manifest-path src-tauri/Cargo.toml                   # 45 个单测
+cargo test  --manifest-path src-tauri/Cargo.toml                   # 48 个单测
 pnpm exec tsc --noEmit
 bash macos-ime/scripts/build-and-install.sh                        # 构建输入法（含 swiftc typecheck）
 ```
@@ -281,7 +287,7 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
 ## 测试与质量
 
-- Rust 单测 **45 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、日志节流、路径穿越防护、语音/文本增量状态机等）
+- Rust 单测 **48 个**（日账、密钥与 PII/Luhn 脱敏、IME 解析、配置与点击统计默认值、内存自报、LAN IP 缓存、日志节流、路径穿越防护、语音/文本增量状态机等）
 - 前端 `tsc --noEmit` 通过；Vite 构建通过
 - `scripts/rime-type-test.sh`：输入法快速验收
 - 审查历史：`docs/mac-ops.md`、`docs/archive/`

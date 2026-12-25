@@ -1,6 +1,6 @@
 # DeskCap — local office capture knowledge (read-only)
 
-**Product version: 1.0.5**（Mac IME **1.0.3**；本机 macOS **27**）。macOS / Windows 正式版（Windows 仅采集、需 WebView2）；Linux 暂不适配（未验证、不提供安装包）。
+**Product version: 1.0.7**（Mac IME **1.0.3**；本机 macOS **27**）。macOS / Windows 正式版（Windows 仅采集、需 WebView2）；Linux 暂不适配（未验证、不提供安装包）。
 
 This Skill text is **built into the DeskCap Agent tab** (collapsed by default — expand to copy).  
 Customers do not need a separate `SKILL.md` file.
@@ -12,7 +12,9 @@ Customers do not need a separate `SKILL.md` file.
 | Read-only | Never write/delete/patch DeskCap storage |
 | No cloud | `local_only` / `cloud_upload: false` — data stays on the capture PC |
 | LAN OK | API binds `0.0.0.0:8765`；Hermes uses `http://<employee-lan-ip>:8765` + **that user's** Bearer |
-| Mutations | UI only（export 时段切片；**无导入**） |
+| Mutations | 采集端对 Agent 纯只读（启停/配置/导出只在 UI）；`/ime/commit` 仅限本机 loopback，LAN 调用一律 403 |
+| API-only | **只允许经 HTTP API（Bearer）调用**；禁止读取本机 `days/`、`sessions/`、`logs/` 等文件 |
+| Redaction | API 响应自带 `privacy` 字段（`redaction: secrets+pii_v1` 与规则清单），内容已过密钥+PII 脱敏；Agent 入库前**仍需二次脱敏**（见下） |
 | Self-exclude | DeskCap.app never returned |
 | Secrets | Never echo tokens/keys/passwords；每人 token 只给自己的 bot |
 | No re-ingest | Watermark + dedupe in **agent DB** |
@@ -25,20 +27,57 @@ Customers do not need a separate `SKILL.md` file.
 | 打字 / 剪贴板正文 | `/knowledge/day?date=&since=&limit=` | `typing` + `clipboard_*` only；正文在 **`data.text`** |
 | Live 文本尾 | `/knowledge` | 近 ~80 条文本 |
 
-### Hard rule — clicks
+### Hard rule — 点击、方向键与「只要 API」规则（1.0.7）
 
-**禁止**引导 Agent 拉取逐条 `mouse_click`（如「微信 · left」连刷）。  
-点击只看 summary 里的 **次数**；明细 API **默认不返回** `mouse_click`。
+1. **只经 API 调用**：Agent 只允许调用 `BASE`（`http://<host>:8765`）上文档列出的 HTTP 端点并带 `Authorization: Bearer`。
+   **禁止**直接读取 `~/Library/Application Support/DeskCap/`（或 Win `%APPDATA%\DeskCap\`）下的 `days/`、`sessions/`、`logs/` 文件。
+   `/status` 的 `segment_path` / `last_backup` 只返回文件名、不返回本机绝对路径，就是防止绕行文件读取。
+2. **鼠标单击默认只统计、不刷流水**：
+   - 配置 `record_click_detail` 默认 **`false`**：单击只累计次数，后台每 60 秒（或停止采集时）按应用聚合写一行 `click_count` 统计记录；
+   - 只有用户在设置页显式打开「记录逐条点击明细」才会落逐条 `mouse_click`；
+   - **方向键（上下左右）、修饰键、纯控制键不进正文**（只计入整体键盘活动，不产生 `typing` 文本）。
+   - 点击次数**唯一来源**：`GET /knowledge/day/summary?date=` → `by_app[].mouse_click`（服务端聚合历史 `mouse_click` 与新版 `click_count`）。
 
 ```
-# 对：今天微信点了多少次
+# 对：今天微信点击次数
 GET /knowledge/day/summary?date=今天  →  by_app[name=微信].mouse_click
 
-# 错：分页拉一整天 left/left/left …
-GET /knowledge/day   # 不再含 mouse_click
+# 错：拉逐条点击流水 / 直接读 sessions 文件
 ```
 
-UI 时间轴仍可显示点击（给人看）；Agent 契约以 API 为准。
+### Data redaction — API 已做 + Agent 必做（必读）
+
+**API 响应自带的 `privacy` 字段（可核验）**：
+- `privacy.redaction`：`"secrets+pii_v1"`；
+- `privacy.applied_rules`：服务端在响应出口已执行的具体规则清单（见下）；
+- `data` 中带 `redacted: true`（落盘时已脱密钥）或 `agent_redacted: true`（API 出口又脱敏过）表示该条被处理过。
+
+服务端 `secrets+pii_v1` 规则（写进日账前已做密钥脱敏，HTTP 出口再做一次密钥 + PII）：
+- Token / Bearer：`dc_*`、`Authorization: Bearer ...` → `[REDACTED]`；
+- 云/代码密钥：`sk-*`、`ghp_*`、`gho_*`、`xox*-*`、`AKIA*`、API key/token/secret/password（含 `密码`/`口令`）`key=value` → `[REDACTED]`；
+- PEM 私钥块（`-----BEGIN ... PRIVATE KEY-----`）→ `[REDACTED]`；
+- 中国大陆手机号 `1[3-9]xxxxxxxxx` → `[手机号]`；18 位身份证 → `[身份证]`；16–19 位且**通过 Luhn 校验**的银行卡号 → `[银行卡]`（普通长数字/订单号不误脱）；
+- HTTP 响应路径字段脱敏（`/status` 只给文件名，去掉本机用户名绝对路径）。
+
+**Agent 入库/沉淀前必须做二次脱敏**（服务端规则不等于全部 PII；地名、内网 IP、人名地址仍需 Agent 侧处理）：
+```python
+import re
+
+def second_pass_redact(text: str) -> str:
+    t = text
+    # 1) 内网 / 服务器 IP（对外输出材料严禁保留）
+    t = re.sub(r"\b(?:10\.\d{1,3}|192\.168\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3})\.\d{1,3}\b", "[内网IP]", t)
+    # 2) 邮箱本地部分打码（保留域名便于业务归类）
+    t = re.sub(r"\b([A-Za-z0-9._%+-]{1,3})[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b", r"\1***\2", t)
+    # 3) 本机用户名路径脱敏
+    t = re.sub(r"(?:/Users/|C:\\Users\\)[^/\\\s]+", "[本机用户目录]", t)
+    # 4) 兜底再扫一次 token / 手机号（防止多段拼接边界漏网）
+    t = re.sub(r"dc_[0-9a-fA-F]{16,}|sk-[A-Za-z0-9]{16,}", "[REDACTED]", t)
+    t = re.sub(r"\b1[3-9]\d{9}\b", "[手机号]", t)
+    # 5) 既有脱敏标记（[REDACTED] / [手机号] / [身份证] / [银行卡]）原样保留，绝不还原
+    return t
+```
+> 把脱敏后的文本写入你自己的 Agent DB；**不要把原生日账文本、Bearer token、内网 IP 贴到公开群或外部接口**。
 
 ## Auth（Hermes 局域网）
 
@@ -272,7 +311,7 @@ UI：所选日 + HH:MM–HH:MM（或全天）→ `exports/`。无导入。
 
 ## Platform
 
-macOS **1.0.5** 与 Windows x64 NSIS **1.0.5** 均为正式版（Windows 仅采集；托盘在任务栏右下角；需 WebView2）。Linux 暂不适配（未验证、CI 不构建、不提供安装包）。
+macOS **1.0.7** 与 Windows x64 NSIS **1.0.7** 均为正式版（Windows 仅采集；托盘在任务栏右下角；需 WebView2）。Linux 暂不适配（未验证、CI 不构建、不提供安装包）。
 macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Windows 界面不展示。
 
 安装包：由 GitHub Actions 统一构建 —— 从 Releases（打 tag 自动发布）或对应 Actions run 的 Artifacts 下载；仓库**不存**安装包二进制。

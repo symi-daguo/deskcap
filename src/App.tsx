@@ -46,6 +46,7 @@ type SessionStatus = {
 type CaptureConfig = {
   capture_keyboard: boolean;
   capture_mouse: boolean;
+  record_click_detail?: boolean;
   capture_mouse_move: boolean;
   capture_clipboard: boolean;
   exclude_apps: string[];
@@ -196,9 +197,9 @@ export default function App() {
         const path = e.app?.path || "";
         if (/deskcap/i.test(name) || /DeskCap\.app/i.test(path)) return false;
         // Live stream: typing first; hide raw app_focus noise
+        // 实时流只显示文本知识（打字 + 剪贴板）；单击默认只统计、不刷点击流水。
         return (
           e.type === "typing" ||
-          e.type === "mouse_click" ||
           e.type === "clipboard_paste" ||
           e.type === "clipboard_copy" ||
           e.type === "clipboard_cut"
@@ -654,12 +655,10 @@ export default function App() {
                         <span>
                           {ev.app?.name ? `${ev.app.name} · ` : ""}
                           {ev.type === "typing"
-                            ? String(ev.data.text || "").slice(0, 80)
-                            : ev.type === "mouse_click"
-                              ? `${ev.data.button}`
-                              : ev.type.startsWith("clipboard_")
-                                ? `${ev.data.action || ""} · ${String(ev.data.text || "").slice(0, 60)}`
-                                : ""}
+                            ? String(ev.data.text || "")
+                            : ev.type.startsWith("clipboard_")
+                              ? `${ev.data.action || ""} · ${String(ev.data.text || "")}`
+                              : ""}
                         </span>
                       </li>
                     ))
@@ -896,7 +895,17 @@ export default function App() {
                         saveConfig({ ...config, capture_mouse: e.target.checked })
                       }
                     />
-                    鼠标点击
+                    统计鼠标点击
+                  </label>
+                  <label className="sw" title="默认关闭：点击只计入次数统计；开启后才逐条记录每次点击（含坐标）">
+                    <input
+                      type="checkbox"
+                      checked={config.record_click_detail === true}
+                      onChange={(e) =>
+                        saveConfig({ ...config, record_click_detail: e.target.checked })
+                      }
+                    />
+                    记录逐条点击明细
                   </label>
                   <label className="sw">
                     <input

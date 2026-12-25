@@ -1,4 +1,4 @@
-# Mac 运维与合规（DeskCap 1.0.6 + DeskCapIME 1.0.3）
+# Mac 运维与合规（DeskCap 1.0.7 + DeskCapIME 1.0.3）
 
 目标 OS：**macOS 13+**；本机 **macOS 27** 已验证。
 
@@ -526,3 +526,27 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
   `cargo check --all-targets` **0 warnings**。
 - 本机实测：安装 DeskCap **1.0.6** 后 `mem_mb=32 / mem_peak_mb=40`、权限三项 true；用户在 WorkBuddy 中语音输入短句
   （「检查候选框位置与输入稳定性问题」15 字）作为单条干净记录落盘，无占位文本污染。
+
+
+---
+
+## 1.0.7 完整性（去省略号）· 点击只统计 · API/Skill 脱敏（2026-12-25）
+
+### 1. 「省略号 / 截断」来源核实
+
+- UI 截断（主因）：`App.tsx` 实时流 `.slice(0, 80)`（剪贴板 60 字）、`DayTimeline24.tsx` 的 `summarize()` 超 140 字拼接 `'…'` → 数据在库里但工作台只显示前 80/140 字加省略号。
+- 落盘截断（少数）：`text_delta` 的 `.take(800)` 与剪贴板 `MAX_CLIPBOARD_CHARS = 8000`（超上限时追加 `'…'`）。今日日账实测单条 typing 最大恰好 800 字。
+- 修复：前端**全部完整显示文本**（自动换行 `pre-wrap` / `word-break`），后端上限放宽到 **20,000 字**（文本增量）与 **64,000 字**（剪贴板），正常语音/办公内容不再被切。
+
+### 2. 鼠标单击与方向键
+
+- 此前日账 `is_knowledge_event` 包含 `mouse_click` → 今日日账 **1,090 条逐条 `mouse_click` vs 425 条 `typing`**，点击流水比文字多 2.5 倍。
+- 1.0.7 起配置 **`record_click_detail` 默认 `false`**：单击只计入 `pending_clicks`，每 60s（`deskcap-flush`）与 `stop()` 聚合写 `click_count`（仅 `{count, aggregate: true}`，无坐标/按钮明细），`summary.by_app[].mouse_click` 同时统计历史 `mouse_click` 与新 `click_count`；需要排障时用户在设置页勾「记录逐条点击明细」恢复逐条记录。
+- 方向键（上下左右 keycode 123–126）在键盘映射中本就返回 None，不落正文；工作台「实时流」只显示文本知识（`typing` + `clipboard_*`）。
+
+### 3. API 与 Skill 脱敏、安全
+
+- `POST /ime/commit` 限制 **loopback only**（`ConnectInfo`）：本机 `127.0.0.1` 实测 400（空文本），从本机 LAN IP 调实测 **403**。
+- `/status`（HTTP）不再返回 `exe_path` 与 `current_app.path`；`segment_path`/`last_backup` 只返回文件名（实测输出 `…_1798191284.jsonl` 而非 `/Users/...`）。
+- 文本接口响应增加 `privacy`（`redaction: secrets+pii_v1`、`applied_rules` 9 条、`api_only`、`clicks_policy`、`second_pass_required`），`data.text` 经 `privacy::redact_for_agent`（密钥 + 手机号 + 身份证 + Luhn 银行卡），命中标记 `agent_redacted: true`；`/knowledge/day` 去掉 `path_hint`。
+- `skills/deskcap/SKILL.md` 同步写明：API-only（禁读本地文件）、点击只走 summary、方向键不入正文、`privacy` 字段含义与 Agent 二次脱敏代码（内网 IP / 邮箱本地部分 / 本机用户目录 / token 兜底）。

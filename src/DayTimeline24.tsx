@@ -24,16 +24,16 @@ function isClipboard(t: string) {
   return t.startsWith("clipboard_");
 }
 
+// 1.0.7 — 工作台列表与详情完整展示文本，不再 slice(0,140) 加省略号截断。
 function summarize(ev: TimelineEvent) {
   if (ev.type === "typing") {
-    const t = String(ev.data.text || "");
-    return t.length > 140 ? `${t.slice(0, 140)}…` : t;
+    return String(ev.data.text || "");
   }
   if (ev.type === "mouse_click") return `${ev.data.button} @ (${ev.data.x}, ${ev.data.y})`;
+  if (ev.type === "click_count") return `点击 ${ev.data.count} 次（统计汇总）`;
   if (isClipboard(ev.type)) {
     const t = String(ev.data.text || "");
-    const head = t.length > 140 ? `${t.slice(0, 140)}…` : t;
-    return `${ev.data.action || ev.type} · ${head}`;
+    return `${ev.data.action || ev.type} · ${t}`;
   }
   return JSON.stringify(ev.data);
 }

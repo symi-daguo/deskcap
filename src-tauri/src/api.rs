@@ -1,7 +1,8 @@
 use crate::engine::CaptureEngine;
-use crate::event::{CaptureEvent, SessionStatus};
+use crate::event::CaptureEvent;
 use crate::netinfo::{agent_api_urls, lan_bind_addr, token_eq};
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, State};
+use std::net::SocketAddr;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
@@ -39,7 +40,7 @@ pub async fn serve(engine: Arc<CaptureEngine>) {
             return;
         }
     };
-    if let Err(err) = axum::serve(listener, app).await {
+    if let Err(err) = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await {
         eprintln!("agent API stopped: {err}");
     }
 }
@@ -50,6 +51,44 @@ fn unauthorized() -> (StatusCode, String) {
         "missing or invalid Authorization: Bearer <token>".into(),
     )
 }
+
+/// API 层脱敏声明（随响应 JSON 的 `privacy` 字段返回，调用方与 Agent 可直接核对）。
+fn privacy_meta() -> serde_json::Value {
+    serde_json::json!({
+        "redaction": crate::privacy::AGENT_REDACTION_VERSION,
+        "applied_rules": crate::privacy::agent_redaction_rules().to_vec(),
+        "api_only": true,
+        "api_rule": "Agent 只能经本 HTTP API（Bearer）只读调用；禁止读取本地日账/会话/日志文件；禁止调用 /ime/commit（仅本机 loopback）",
+        "clicks_policy": "鼠标单击默认只统计（summary.by_app[].mouse_click 聚合次数），不返回逐条点击流；方向键/修饰键不进正文",
+        "second_pass_required": true,
+    })
+}
+
+/// 返回给 LAN Agent 前再跑一次 `redact_for_agent`（密钥 + PII）。
+fn sanitize_events_for_agent(mut items: Vec<CaptureEvent>) -> Vec<CaptureEvent> {
+    for ev in items.iter_mut() {
+        if let Some(obj) = ev.data.as_object_mut() {
+            if let Some(text) = obj.get("text").and_then(|v| v.as_str()).map(|s| s.to_string()) {
+                let (clean, hit) = crate::privacy::redact_for_agent(&text);
+                if hit {
+                    let n = clean.chars().count();
+                    obj.insert("text".into(), serde_json::json!(clean));
+                    obj.insert("char_count".into(), serde_json::json!(n));
+                    obj.insert("agent_redacted".into(), serde_json::json!(true));
+                }
+            }
+        }
+    }
+    items
+}
+
+fn file_name_only(p: &str) -> String {
+    std::path::Path::new(p)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "local".into())
+}
+
 
 fn check_auth(engine: &CaptureEngine, headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
     let expected = engine.config.read().agent_api_token.clone();
@@ -128,9 +167,29 @@ async fn health() -> impl IntoResponse {
 async fn status(
     State(engine): State<Arc<CaptureEngine>>,
     headers: HeaderMap,
-) -> Result<Json<SessionStatus>, (StatusCode, String)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_auth(&engine, &headers)?;
-    Ok(Json(engine.status()))
+    let st = engine.status();
+    let mut v = serde_json::to_value(&st).unwrap_or_default();
+    if let Some(obj) = v.as_object_mut() {
+        // 不向 LAN 调用方泄露本机绝对路径与用户名：只给文件名；可执行文件路径由 from_applications 布尔代替。
+        if let Some(p) = st.segment_path.as_deref() {
+            obj.insert("segment_path".into(), serde_json::json!(file_name_only(p)));
+        }
+        if let Some(p) = st.last_backup.as_deref() {
+            obj.insert("last_backup".into(), serde_json::json!(file_name_only(p)));
+        }
+        obj.remove("exe_path");
+        if let Some(app) = obj.get_mut("current_app").and_then(|a| a.as_object_mut()) {
+            if let Some(t) = app.get("title").and_then(|t| t.as_str()).map(|s| s.to_string()) {
+                let (clean, _) = crate::privacy::redact_for_agent(&t);
+                app.insert("title".into(), serde_json::json!(clean));
+            }
+            app.remove("path");
+        }
+        obj.insert("privacy".into(), privacy_meta());
+    }
+    Ok(Json(v))
 }
 
 #[derive(Deserialize)]
@@ -153,10 +212,10 @@ async fn events(
     Query(q): Query<EventsQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_auth(&engine, &headers)?;
-    let items = filter_since(
+    let items = sanitize_events_for_agent(filter_since(
         engine.knowledge(q.limit.unwrap_or(50).min(200)),
         q.since,
-    );
+    ));
     let next = next_since(&items);
     Ok(Json(serde_json::json!({
         "count": items.len(),
@@ -165,6 +224,8 @@ async fn events(
         "items": items,
         "writable": false,
         "lan_access": true,
+        "api_only": true,
+        "privacy": privacy_meta(),
         "note": "Text events only (typing/clipboard). mouse_click counts → GET /knowledge/day/summary"
     })))
 }
@@ -175,10 +236,10 @@ async fn knowledge(
     Query(q): Query<EventsQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_auth(&engine, &headers)?;
-    let items = filter_since(
+    let items = sanitize_events_for_agent(filter_since(
         engine.knowledge(q.limit.unwrap_or(100).min(500)),
         q.since,
-    );
+    ));
     let next = next_since(&items);
     let mut body = serde_json::json!({
         "kind": "text_knowledge",
@@ -208,26 +269,9 @@ async fn knowledge_day(
         .date
         .unwrap_or_else(|| chrono::Local::now().format("%Y-%m-%d").to_string());
     let cap = q.limit.unwrap_or(500).min(2000);
-    let items = engine.knowledge_day_since(&day, q.since, cap);
+    let items = sanitize_events_for_agent(engine.knowledge_day_since(&day, q.since, cap));
     let next = next_since(&items);
-    let path_hint = {
-        #[cfg(target_os = "macos")]
-        {
-            format!("~/Library/Application Support/DeskCap/days/{day}.jsonl")
-        }
-        #[cfg(target_os = "windows")]
-        {
-            format!("%APPDATA%\\DeskCap\\days\\{day}.jsonl")
-        }
-        #[cfg(target_os = "linux")]
-        {
-            format!("~/.local/share/DeskCap/days/{day}.jsonl")
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-        {
-            format!("DeskCap/days/{day}.jsonl")
-        }
-    };
+    let _ = &day;
     Ok(Json(serde_json::json!({
         "date": day,
         "local_only": true,
@@ -238,7 +282,9 @@ async fn knowledge_day(
         "since": q.since,
         "next_since": next,
         "items": items,
-        "path_hint": path_hint,
+        "access": "http_api_only_bearer",
+        "api_only": true,
+        "privacy": privacy_meta(),
         "note": "Text detail only (typing + clipboard_*). Do NOT use this for click streams — use /knowledge/day/summary (by_app.mouse_click). Page with since=next_since. Max 2000/request.",
         "summary_url": format!("/knowledge/day/summary?date={day}"),
         "kinds": ["typing", "clipboard_paste", "clipboard_copy", "clipboard_cut"]
@@ -267,7 +313,7 @@ async fn list_days(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     check_auth(&engine, &headers)?;
-    Ok(Json(serde_json::json!({ "days": engine.list_days(), "writable": false, "lan_access": true })))
+    Ok(Json(serde_json::json!({ "days": engine.list_days(), "writable": false, "lan_access": true, "api_only": true, "privacy": privacy_meta() })))
 }
 
 async fn get_config_public(
@@ -295,6 +341,8 @@ async fn get_config_public(
         "local_only": true,
         "lan_access": true,
         "bind": "0.0.0.0",
+        "api_only": true,
+        "privacy": privacy_meta(),
         "note": "Token never returned. Mutations via DeskCap UI only. Hermes: http://<this-pc-lan-ip>:port + Bearer from Agent tab. Day ledger: typing+clicks+clipboard."
     })))
 }
@@ -310,10 +358,18 @@ struct ImeCommitBody {
 
 /// Local DeskCap IME posts committed 汉字 here (Bearer = agent.token).
 async fn ime_commit(
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     State(engine): State<Arc<CaptureEngine>>,
     headers: HeaderMap,
     Json(body): Json<ImeCommitBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    // 安全：IME 只运行在本机 loopback。局域网内即便拿到 token 也不能向历史日账注入文本。
+    if !peer.ip().is_loopback() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "POST /ime/commit is local-loopback only (agents must use read-only GET endpoints)".into(),
+        ));
+    }
     check_auth(&engine, &headers)?;
     let text = body.text.trim().to_string();
     if text.is_empty() {

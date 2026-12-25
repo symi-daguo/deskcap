@@ -43,6 +43,10 @@ pub fn is_placeholder_text(value: &str, ax_placeholder: Option<&str>) -> bool {
     if t == "搜索或输入网址" {
         return true;
     }
+    // 豆包等语音输入框占位文案本身自带省略号（如「发消息或按住空格说话...」），不是用户输入内容。
+    if t.starts_with("发消息") && t.contains("说话") && t.chars().count() <= 32 {
+        return true;
+    }
     false
 }
 
@@ -87,7 +91,7 @@ impl ComposerDelta {
         }
         if self.seen.is_empty() {
             // 已知空框 → 新文本全部属于新增（语音第一句）。
-            let out = v.chars().take(800).collect::<String>();
+            let out = v.chars().take(20_000).collect::<String>();
             self.seen = v;
             return Some((String::new(), out));
         }
@@ -122,7 +126,7 @@ impl ComposerDelta {
         let removed: String = prev_chars[pre..prev_chars.len() - suf].iter().collect();
         let added: String = next_chars[pre..next_chars.len() - suf]
             .iter()
-            .take(800)
+            .take(20_000)
             .collect();
         if added.is_empty() {
             // 纯删除不产新文本（删除计数由键盘 Backspace 通道负责）。
@@ -225,6 +229,7 @@ mod tests {
     fn placeholder_never_enters_state() {
         assert!(is_placeholder_text("\u{feff}\n今天帮你做些什么？@ 添加上下文，/调用技能与指令", Some("")));
         assert!(is_placeholder_text("发消息或创建任务... / 使用技能 @ 添加资料", None));
+        assert!(is_placeholder_text("发消息或按住空格说话...", Some("")));
         assert!(is_placeholder_text("搜索或输入网址", Some("搜索或输入网址")));
         assert!(!is_placeholder_text("今天帮我把这段话记下来", Some("")));
     }
@@ -305,7 +310,7 @@ mod tests {
         let mut d = ComposerDelta::default();
         let mut buf = String::new();
         let mut disk = String::new();
-        let mut feed = |d: &mut ComposerDelta, app: &str, text: &str, do_flush: bool,
+        let feed = |d: &mut ComposerDelta, app: &str, text: &str, do_flush: bool,
                             buf: &mut String, disk: &mut String| {
             if let Some((rem, add)) = d.feed(app, text) {
                 if let Some(next) = merge_into_buffer(buf, &add, &rem) {

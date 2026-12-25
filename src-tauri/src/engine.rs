@@ -74,6 +74,8 @@ pub struct CaptureEngine {
     recent_keys: Mutex<(u64, String)>,
     /// 非键盘输入增量累计字符（语音听写等），随 30s heartbeat 输出便于观测。
     obs_delta_chars: std::sync::atomic::AtomicU64,
+    /// 未落盘点击计数（app -> 次数）：默认只统计不写流水，周期聚合为 click_count 记录。
+    pending_clicks: Mutex<std::collections::BTreeMap<String, u32>>,
     /// EventTap Latin held for chat apps until CJK commit (AX / unicode) arrives.
     ime_staging: Mutex<String>,
     /// Last key into `ime_staging` (idle flush uses this, not typing.last_activity).
@@ -117,6 +119,7 @@ impl CaptureEngine {
             typing: Mutex::new(TypingAggregator::default()),
             recent_keys: Mutex::new((0, String::new())),
             obs_delta_chars: std::sync::atomic::AtomicU64::new(0),
+            pending_clicks: Mutex::new(std::collections::BTreeMap::new()),
             ime_staging: Mutex::new(String::new()),
             ime_staging_at: Mutex::new(None),
             active_writer: Mutex::new(None),
@@ -236,7 +239,9 @@ impl CaptureEngine {
             let engine = Arc::clone(self);
             let h = thread::Builder::new()
                 .name("deskcap-flush".into())
-                .spawn(move || loop {
+                .spawn(move || {
+                    let mut last_click_stats = Instant::now();
+                    loop {
                     thread::sleep(Duration::from_millis(500));
                     if !engine.is_capturing() {
                         continue;
@@ -256,6 +261,11 @@ impl CaptureEngine {
                         let _ = w.lock().flush();
                     }
                     crate::daybook::flush();
+                    if last_click_stats.elapsed() >= Duration::from_secs(60) {
+                        engine.flush_click_counts();
+                        last_click_stats = Instant::now();
+                    }
+                    }
                 });
             if let Ok(h) = h {
                 self.bg_handles.lock().push(h);
@@ -384,6 +394,52 @@ impl CaptureEngine {
         self.emit_with_app(&w, event_type, clip, app);
     }
 
+    /// 默认只统计点击次数（不存逐条坐标/按钮流水）；设置 `record_click_detail=true` 才记录逐条明细。
+    fn note_or_emit_click(
+        &self,
+        writer: &Arc<Mutex<SegmentWriter>>,
+        click: serde_json::Value,
+        app: Option<AppContext>,
+    ) {
+        if self.config.read().record_click_detail {
+            self.emit_with_app(writer, "mouse_click", click, app);
+            return;
+        }
+        let key = app.as_ref().map(|a| a.name.as_str()).unwrap_or("?").to_string();
+        let mut m = self.pending_clicks.lock();
+        let slot = m.entry(key).or_insert(0);
+        *slot = slot.saturating_add(1);
+    }
+
+    /// 把聚合的点击次数写成轻量 `click_count` 汇总行（供 summary 统计，不进文本正文流）。
+    pub fn flush_click_counts(&self) {
+        let entries: Vec<(String, u32)> = {
+            let mut m = self.pending_clicks.lock();
+            if m.is_empty() {
+                return;
+            }
+            std::mem::take(&mut *m).into_iter().collect()
+        };
+        let Some(w) = ({ self.active_writer.lock().clone() }) else { return };
+        for (name, count) in entries {
+            if count == 0 {
+                continue;
+            }
+            let app = Some(AppContext { name, title: String::new(), path: None });
+            let ev = CaptureEvent {
+                ts: self.mono_ts(),
+                wall_ts: wall_ts(),
+                event_type: "click_count".into(),
+                app,
+                data: json!({ "count": count, "aggregate": true }),
+            };
+            if let Err(err) = w.lock().write(&ev) {
+                crate::logutil::warn(&format!("click_count write failed: {err}"));
+            }
+            daybook::append_event(&self.config.read().data_dir, &ev);
+        }
+    }
+
     pub fn on_mouse_click(&self, button: &str) {
         if !self.config.read().capture_mouse {
             return;
@@ -447,13 +503,13 @@ impl CaptureEngine {
                         obj.insert("capture".into(), json!(tag));
                     }
                     self.emit_with_app(&w, "typing", data, seg.app);
-                    self.emit_with_app(&w, "mouse_click", click, app);
+                    self.note_or_emit_click(&w, click, app);
                     return;
                 }
             }
             self.emit_typing_segment(&w, seg);
         }
-        self.emit_with_app(&w, "mouse_click", click, app);
+        self.note_or_emit_click(&w, click, app);
     }
 
     pub fn clear_ime_staging(&self) {
@@ -1411,6 +1467,7 @@ impl CaptureEngine {
             }
             let _ = w.lock().flush();
         }
+        self.flush_click_counts();
         crate::daybook::flush();
         // Input tap stays alive (idle) — no second EventTap, no crash.
         self.status()

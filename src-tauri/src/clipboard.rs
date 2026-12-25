@@ -8,8 +8,8 @@ use arboard::Clipboard;
 use parking_lot::Mutex;
 use std::sync::OnceLock;
 
-/// Soft cap so day ledgers stay lean (agent can still get full paste intent).
-pub const MAX_CLIPBOARD_CHARS: usize = 8000;
+/// 安全上限 64k 字（正常复制不截断；仅防异常超大剪贴板撑内存）。
+pub const MAX_CLIPBOARD_CHARS: usize = 64_000;
 
 fn pasteboard_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();

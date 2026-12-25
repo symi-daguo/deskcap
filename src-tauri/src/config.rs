@@ -8,6 +8,9 @@ use uuid::Uuid;
 pub struct CaptureConfig {
     pub capture_keyboard: bool,
     pub capture_mouse: bool,
+    /// 默认 false：单击只统计次数（按 60s/停止时聚合写 click_count 汇总），不落逐条点击流水。
+    #[serde(default)]
+    pub record_click_detail: bool,
     /// Mouse moves are high-volume; off by default for agent-friendly logs.
     pub capture_mouse_move: bool,
     /// Capture ⌘C/⌘V/⌘X (Ctrl on Win/Linux) plain-text clipboard payloads.
@@ -57,6 +60,7 @@ impl Default for CaptureConfig {
         Self {
             capture_keyboard: true,
             capture_mouse: true,
+            record_click_detail: false,
             capture_mouse_move: false,
             capture_clipboard: true,
             exclude_apps: default_user_exclude_apps(),
@@ -454,6 +458,15 @@ mod tests {
             Some(r"C:\Users\me\AppData\Local\Programs\cursor\Cursor.exe")
         ));
         assert!(cfg.is_excluded("Chrome", "Checkout - Stripe"));
+    }
+
+    #[test]
+    fn click_detail_default_off_counts_only() {
+        let cfg = CaptureConfig::default();
+        assert!(cfg.capture_mouse);
+        assert!(!cfg.record_click_detail);
+        let json = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(json["record_click_detail"], false);
     }
 
     #[test]
