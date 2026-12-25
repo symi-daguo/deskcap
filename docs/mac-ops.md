@@ -1,4 +1,4 @@
-# Mac 运维与合规（DeskCap 1.0.5 + DeskCapIME 1.0.3）
+# Mac 运维与合规（DeskCap 1.0.6 + DeskCapIME 1.0.3）
 
 目标 OS：**macOS 13+**；本机 **macOS 27** 已验证。
 
@@ -488,3 +488,41 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
   - 修复 `scripts/gen-icons.py`：历史批量替换把 5 个 Apple iconset 文件名写成假邮箱且尺寸重复，已还原为标准 10 项（用 `/tmp` 实测 `iconutil` 成功生成 1024px icns，未改动仓库现有图标）；
     删除外部 ImageMagick `identify` 调用，改纯 Python PIL 逐层校验 ICO（含 32px 首层检查）。
   - `lag input_worker` 的无界同步路径已从源码彻底移除（全仓 `recover_chinese_on_send` 调用 0 处，函数已删），上线后随使用观察 lag 指标收敛。
+
+
+---
+
+## 1.0.6 语音输入采集：方案分析与实测（2026-12-25）
+
+### 现场取证（用户反馈「语音说了很多话完全没识别」）
+
+1. **用户的话其实部分已被 AX 采到，但残缺、重复且混入 UI 占位符**：
+   - 日账 16:15:57–16:16:21 在 WorkBuddy 抓到 160 / 6 / 173 / 108 / 25 字几段语音转写汉字（非键盘输入）；
+   - 但同窗口反复出现占位文本 `今天帮你做些什么？@ 添加上下文...`（`AXValue` 开头带 `\ufeff\n`）、`发消息或创建任务...`、
+     `rangeDom`，以及切到 Clash Verge 换节点时抓到代理节点名 `🇭🇰 Super 香港01`；
+   - 相邻记录出现整段重叠重发（173 字内重复 160 字里的句子）与开头缺字。
+2. **AX 探针实测**：WorkBuddy 输入框 role = `AXTextArea`，空态 `AXValue` = `"\ufeff\n今天帮你做些什么？…"`（27 字符，`AXPlaceholderValue` 为空）；
+   豆包输入框 role = `AXTextArea`，空态 `AXValue` = `"发消息或创建任务... / 使用技能 @ 添加资料"`（placeholder 直接放在 `AXValue` 里）。
+
+### 根因（代码级）
+
+- `ax_text.rs` 的 `prev.is_empty()` 把任何首次非空读数当「草稿基线」跳过；且 `value_of` 把 `AXValue == ""` 过滤成 `None` → 空输入框时
+  `focused_text` 返回 `None` → poller `delta.reset()` → 清空后下一段语音又变「首次基线」被跳过或切掉前缀。
+- 非 chat 也调用 `strip_ime_composing`（把含汉字文本开头的英文剥掉）+ `accept_value` 末尾 `n <= 800` 兜底放行非编辑角色 → 标题/静态文本混入。
+- 把整框 diff 的 `remove` 模拟成键盘 Backspace 打向「只存未落盘增量的 typing 缓冲」→ 删错对象；叠加 `emit_with_app` 的
+  `last_emitted_typing` 全局前缀去重 → 重发已记录的中段、截断新句开头。
+- 键盘 Latin 被 `defer_to_ax` 丢弃 → 手敲英文依赖 AX 全框 diff，单字增量又被 `is_agent_noise_text`（`n <= 1`）当噪声过滤。
+
+### 选型结论（多端、低内存、简单）
+
+- **不做麦克风持续收音 + 本地 ASR（whisper.cpp / sherpa-onnx）**：模型与推理内存数百 MB 至 GB 级、CPU 常驻高、需要麦克风权限并录下私密环境音；
+  而语音输入已经在上屏前转成了准确汉字，直接取输入框文本增量内存增量近零。
+- **采用方案**：复用现有 AX（macOS）与 UIA（Windows）线程，共用纯状态机 `text_delta::ComposerDelta`（无新 crate 依赖）；
+  输入框文本增量走 `ingest_observed_delta` 合入打字缓冲（近 3s 键盘字符窗口判重 + `merge_into_buffer` 只追加/替换未落盘尾字）。
+
+### 验证
+
+- `cargo test` **45 passed**（含 `full_pipeline_voice_session_exact_text` 端到端管线测试：同前缀两段语音、清空间隔、流式改字拼回原文）；
+  `cargo check --all-targets` **0 warnings**。
+- 本机实测：安装 DeskCap **1.0.6** 后 `mem_mb=32 / mem_peak_mb=40`、权限三项 true；用户在 WorkBuddy 中语音输入短句
+  （「检查候选框位置与输入稳定性问题」15 字）作为单条干净记录落盘，无占位文本污染。

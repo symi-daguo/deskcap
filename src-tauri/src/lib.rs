@@ -12,6 +12,7 @@ mod meminfo;
 mod maintenance;
 mod netinfo;
 mod privacy;
+mod text_delta;
 mod typing;
 mod writer;
 

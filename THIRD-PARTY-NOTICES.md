@@ -5,7 +5,7 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 项目**分发并使用**下列第三方开源组件；每个组件按其自身许可条款使用，
 本项目不对其重新授权。其中 Rime 数据与派生方案 YAML 为 **LGPL-3.0**（见 §2）。
 
-> 更新日期：2026-12-25 · 适用版本：DeskCap **1.0.5** / DeskCapIME **1.0.3**
+> 更新日期：2026-12-25 · 适用版本：DeskCap **1.0.6** / DeskCapIME **1.0.3**
 > 许可全文见仓库 `licenses/` 目录；安装包内随附于 **`Contents/Resources/licenses/`**（另附 `LICENSE` 与本文件）。
 >
 > **随包许可合规（1.0.5 补齐）**：LGPL-3.0（GPL-3.0 引用文本）、Unicode License v3、BSD-3-Clause、Apache-2.0

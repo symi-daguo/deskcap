@@ -2,7 +2,7 @@
 //! CGEventTap does not deliver keyboard events.
 
 use crate::engine::CaptureEngine;
-use crate::ime::{char_lcp_len, has_cjk, strip_ime_composing};
+use crate::ime::{has_cjk, strip_ime_composing};
 use active_win_pos_rs::get_active_window;
 use std::ffi::c_void;
 use std::os::raw::c_longlong;
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::cell::Cell;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 type AXUIElementRef = *mut c_void;
 type CFTypeRef = *const c_void;
@@ -25,6 +25,7 @@ const AX_OK: i32 = 0;
 extern "C" {
     fn AXUIElementCreateSystemWide() -> AXUIElementRef;
     fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
+    fn AXUIElementGetPid(element: AXUIElementRef, pid: *mut i32) -> i32;
     fn AXUIElementCopyAttributeValue(
         element: AXUIElementRef,
         attribute: CFStringRef,
@@ -58,9 +59,6 @@ struct CFRange {
 }
 
 static KEY_VIA_AX: AtomicU64 = AtomicU64::new(0);
-/// True when AX recently read an editable/chat composer (EventTap should defer text).
-static AX_LIVE_EDITABLE: AtomicBool = AtomicBool::new(false);
-static AX_LIVE_EDITABLE_MS: AtomicU64 = AtomicU64::new(0);
 static FORCE_POLL: AtomicBool = AtomicBool::new(false);
 
 pub fn ax_chars_captured() -> u64 {
@@ -73,31 +71,6 @@ pub fn request_force_poll() {
 
 pub fn is_chat_app_name(name: &str) -> bool {
     crate::ime::is_chat_app_name(name)
-}
-
-/// EventTap should suppress Latin only while AX is actually reading a composer.
-pub fn ax_live_editable() -> bool {
-    if !AX_LIVE_EDITABLE.load(Ordering::SeqCst) {
-        return false;
-    }
-    let ms = AX_LIVE_EDITABLE_MS.load(Ordering::SeqCst);
-    if ms == 0 {
-        return false;
-    }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
-    now.saturating_sub(ms) < 2500
-}
-
-fn mark_ax_live(ok: bool) {
-    AX_LIVE_EDITABLE.store(ok, Ordering::SeqCst);
-    if ok {
-        if let Ok(d) = SystemTime::now().duration_since(UNIX_EPOCH) {
-            AX_LIVE_EDITABLE_MS.store(d.as_millis() as u64, Ordering::SeqCst);
-        }
-    }
 }
 
 fn cfstr(s: &str) -> CFStringRef {
@@ -167,7 +140,25 @@ fn value_of(el: AXUIElementRef) -> Option<String> {
             unsafe { CFRelease(v) };
         }
     }
+    // 1.0.6 — 可编辑输入框的 AXValue == "" 是合法「空框」状态（返回 Some("")），
+    // 不能 filter 成 None：否则空框被当成「读不到焦点」而 reset 状态机，
+    // 发送/清空后的下一段语音会被误当首次基线而切掉开头或整段丢失。
+    if let Some(val) = value.as_ref() {
+        if val.is_empty() && role_looks_editable(&role_of(el)) {
+            return Some(String::new());
+        }
+    }
     value.filter(|s| !s.is_empty())
+}
+
+fn placeholder_of(el: AXUIElementRef) -> String {
+    copy_attr(el, "AXPlaceholderValue")
+        .and_then(|v| {
+            let s = cfstring_to_string(v as CFStringRef);
+            unsafe { CFRelease(v) };
+            s
+        })
+        .unwrap_or_default()
 }
 
 fn role_looks_editable(role: &str) -> bool {
@@ -204,8 +195,9 @@ fn accept_value(role: &str, value: &str, chat_mode: bool) -> bool {
     if chat_mode && role_ok_for_chat(role) && n <= 800 {
         return true;
     }
-    // Mis-tagged Electron composers: accept short chat-length strings.
-    n <= 800
+    // 1.0.6 — 去掉裸 `n <= 800` 兜底：以前非编辑角色（AXStaticText 等）也会被放行，
+    // 实测把 Clash 节点名「🇭🇰 Super 香港01」、页面字符串「rangeDom」当成打字采集。
+    false
 }
 
 thread_local! {
@@ -232,7 +224,7 @@ fn ax_over_budget() -> bool {
     })
 }
 
-fn text_from_element(el: AXUIElementRef, depth: usize, chat_mode: bool) -> Option<(String, String)> {
+fn text_from_element(el: AXUIElementRef, depth: usize, chat_mode: bool) -> Option<(String, String, String)> {
     // 深度上限 8 层 + 时间预算，两者任一触发即放弃这棵子树。
     if depth > 8 || ax_over_budget() {
         return None;
@@ -243,16 +235,18 @@ fn text_from_element(el: AXUIElementRef, depth: usize, chat_mode: bool) -> Optio
     }
     let role = role_of(el);
     if let Some(value) = value_of(el) {
+        if value.is_empty() && role_looks_editable(&role) {
+            let ph = placeholder_of(el);
+            return Some((role, value, ph));
+        }
         if accept_value(&role, &value, chat_mode) {
             let n = value.chars().count();
+            let ph = placeholder_of(el);
             if role_looks_editable(&role) && (n <= 2000 || role.contains("Text")) {
-                return Some((role, value));
+                return Some((role, value, ph));
             }
             if chat_mode && n <= 500 {
-                return Some((role, value));
-            }
-            if n <= 400 {
-                return Some((role, value));
+                return Some((role, value, ph));
             }
         }
     }
@@ -273,23 +267,17 @@ fn text_from_element(el: AXUIElementRef, depth: usize, chat_mode: bool) -> Optio
             return None;
         }
         let count = CFArrayGetCount(children as CFArrayRef).min(child_cap);
-        let mut best: Option<(String, String)> = None;
+        let mut best: Option<(String, String, String)> = None;
         for i in 0..count {
             let child = CFArrayGetValueAtIndex(children as CFArrayRef, i) as AXUIElementRef;
             if child.is_null() {
                 continue;
             }
-            if let Some((r, v)) = text_from_element(child, depth + 1, chat_mode) {
+            if let Some((r, v, ph)) = text_from_element(child, depth + 1, chat_mode) {
                 let n = v.chars().count();
-                let prefer = role_looks_editable(&r) && n <= 2000;
-                if prefer {
-                    best = Some((r, v));
+                if role_looks_editable(&r) && n <= 2000 {
+                    best = Some((r, v, ph));
                     break;
-                }
-                if best.as_ref().map(|(_, b)| b.chars().count()).unwrap_or(usize::MAX) > n
-                    && n <= 800
-                {
-                    best = Some((r, v));
                 }
             }
         }
@@ -299,11 +287,20 @@ fn text_from_element(el: AXUIElementRef, depth: usize, chat_mode: bool) -> Optio
     out
 }
 
-fn focused_text(chat_mode: bool) -> Option<(String, String)> {
+fn focused_text(chat_mode: bool) -> Option<(String, String, String)> {
     unsafe {
+        // 1.0.6 — 校验焦点元素所属进程与前台进程一致：窗口切换瞬间防止把旧/新窗口标题串到别的 app 下。
+        let front_pid = get_active_window().ok().map(|w| w.process_id as i32).unwrap_or(0);
         let system = AXUIElementCreateSystemWide();
         if !system.is_null() {
             if let Some(focused) = copy_attr(system, "AXFocusedUIElement") {
+                let mut el_pid: i32 = 0;
+                let pid_err = AXUIElementGetPid(focused as AXUIElementRef, &mut el_pid);
+                if pid_err == AX_OK && front_pid != 0 && el_pid != front_pid {
+                    CFRelease(focused);
+                    CFRelease(system as CFTypeRef);
+                    return None;
+                }
                 let hit = text_from_element(focused as AXUIElementRef, 0, chat_mode);
                 CFRelease(focused);
                 CFRelease(system as CFTypeRef);
@@ -334,7 +331,7 @@ pub fn snapshot_committed_text(chat_mode: bool) -> Option<String> {
     // 250 ms 预算：本机 AX 读一屏文本远用不了这么久；超时说明树异常深
     // （微信），宁可退回拼音也不卡输入线程。
     begin_ax_budget(250);
-    let (_, value) = focused_text(chat_mode)?;
+    let (_, value, _) = focused_text(chat_mode)?;
     let committed = strip_ime_composing(&value);
     if committed.is_empty() {
         return None;
@@ -342,40 +339,21 @@ pub fn snapshot_committed_text(chat_mode: bool) -> Option<String> {
     Some(committed)
 }
 
-/// Apply AX buffer edit as backspaces + append (never dump the whole field).
-fn apply_ax_edit(engine: &CaptureEngine, prev: &str, next: &str) {
-    if prev == next {
-        return;
-    }
-    let add_chars = {
-        let common = char_lcp_len(prev, next);
-        next.chars().count().saturating_sub(common)
-    };
-    if add_chars > 0 {
-        KEY_VIA_AX.fetch_add(add_chars as u64, Ordering::SeqCst);
-    }
-    // Single pipeline lock inside engine — do not lock typing then re-enter pipeline.
-    engine.apply_composer_edit(prev, next);
-}
-
 pub fn spawn_ax_text_poller(engine: Arc<CaptureEngine>) {
     let _ = thread::Builder::new()
         .name("deskcap-ax-text".into())
         .spawn(move || {
-            let mut prev = String::new();
-            let mut prev_app = String::new();
+            let mut delta = crate::text_delta::ComposerDelta::default();
             loop {
                 thread::sleep(Duration::from_millis(
                     if FORCE_POLL.swap(false, Ordering::SeqCst) {
                         40
                     } else {
-                        180
+                        160
                     },
                 ));
                 if !engine.is_capturing() {
-                    prev.clear();
-                    prev_app.clear();
-                    mark_ax_live(false);
+                    delta.reset();
                     continue;
                 }
                 if !engine.config.read().capture_keyboard {
@@ -388,53 +366,39 @@ pub fn spawn_ax_text_poller(engine: Arc<CaptureEngine>) {
                 if app.contains("DeskCap") {
                     continue;
                 }
-                if app != prev_app {
-                    prev.clear();
-                    prev_app = app.clone();
-                    mark_ax_live(false);
-                }
 
                 let chat = is_chat_app_name(&app);
-                let Some((role, value)) = focused_text(chat) else {
-                    mark_ax_live(false);
+                let Some((role, value, ph)) = focused_text(chat) else {
+                    // 读不到焦点（瞬态切换/无焦点窗口）不清状态：切 app 时 feed 会按 app 自动重置。
                     continue;
                 };
-                // Chat apps: accept looser roles; others still need editable-looking roles.
                 if !chat && !role_looks_editable(&role) {
-                    mark_ax_live(false);
                     continue;
                 }
 
-                let committed = strip_ime_composing(&value);
-                // 微信/企微: AX often returns UI noise (spaces/labels). Only upgrade on real 汉字.
-                if chat {
-                    if !has_cjk(&committed) {
-                        mark_ax_live(false);
+                // 语音听写 / 语音输入不走键盘 KeyDown，直接把成句文字插入输入框（insertText）。
+                // 这里监听输入框文本增量即可完整拿到汉字；placeholder 与空值归一为 ""，不污染状态。
+                // 非 chat 正文不能调 strip_ime_composing（它会把含汉字文本开头的正常英文剥掉，
+                // 也会把窗口标题开头剥掉后拼到正文里）；仅 chat 拼音混排才剥首尾拉丁。
+                let cleaned = if chat {
+                    crate::text_delta::strip_invisibles(&strip_ime_composing(&value))
+                } else {
+                    crate::text_delta::strip_invisibles(&value)
+                };
+                let text = if crate::text_delta::is_placeholder_text(&cleaned, Some(&ph)) {
+                    ""
+                } else {
+                    cleaned.trim()
+                };
+
+                if let Some((removed, added)) = delta.feed(&app, text) {
+                    // 微信/企微键盘拼音 Latin 由 EventTap staging 处理，AX 只补汉字（语音/听写上屏含汉字）。
+                    if chat && !has_cjk(&added) {
                         continue;
                     }
+                    KEY_VIA_AX.fetch_add(added.chars().count() as u64, Ordering::SeqCst);
+                    engine.ingest_observed_delta(&added, &removed);
                 }
-                mark_ax_live(true);
-
-                if committed == prev {
-                    continue;
-                }
-
-                // Focus enter: baseline on-screen text — do not re-emit whole composer
-                // (same idea as Win UIA; avoids duplicate typing after switch-away).
-                if prev.is_empty() {
-                    prev = committed;
-                    continue;
-                }
-
-                if committed.chars().count() > 2000
-                    && char_lcp_len(&prev, &committed) < prev.chars().count() / 4
-                {
-                    prev = committed;
-                    continue;
-                }
-
-                apply_ax_edit(&engine, &prev, &committed);
-                prev = committed;
             }
         });
 }
@@ -460,9 +424,4 @@ mod tests {
         assert_eq!(strip_ime_composing("hello world"), "hello world");
     }
 
-    #[test]
-    fn lcp_handles_mid_edit() {
-        assert_eq!(char_lcp_len("可以了吗", "可以了"), 3);
-        assert_eq!(char_lcp_len("可以了", "可以了首页"), 3);
-    }
 }

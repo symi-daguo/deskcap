@@ -56,13 +56,6 @@ pub fn strip_ime_composing(s: &str) -> String {
     chars[start..end].iter().collect()
 }
 
-pub fn char_lcp_len(a: &str, b: &str) -> usize {
-    a.chars()
-        .zip(b.chars())
-        .take_while(|(x, y)| x == y)
-        .count()
-}
-
 /// UI chrome / AX mis-reads that must not become agent “user intent”.
 /// Empirically ~15% of Mac daybook typing (2026-09-04..07) was this class —
 /// mostly Cursor `Send follow-up`, AI助手 title, 系统设置 “Apple账户”.

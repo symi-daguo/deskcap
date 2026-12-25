@@ -70,13 +70,16 @@ pub struct CaptureEngine {
     /// How many clicks were suppressed by the dedup window (diagnostic).
     mouse_click_dedup: AtomicU64,
     typing: Mutex<TypingAggregator>,
+    /// 近 3 秒真实键盘输入的字符流（供语音/非键盘增量判重，防双记且不误吞连续相同字）。
+    recent_keys: Mutex<(u64, String)>,
+    /// 非键盘输入增量累计字符（语音听写等），随 30s heartbeat 输出便于观测。
+    obs_delta_chars: std::sync::atomic::AtomicU64,
     /// EventTap Latin held for chat apps until CJK commit (AX / unicode) arrives.
     ime_staging: Mutex<String>,
     /// Last key into `ime_staging` (idle flush uses this, not typing.last_activity).
     ime_staging_at: Mutex<Option<Instant>>,
     /// Last emitted typing text (trimmed) — strip prefix / drop exact dupes so Win UIA
     /// cannot re-flush a whole composer after idle segments (Mac-style incremental).
-    last_emitted_typing: Mutex<Option<String>>,
     active_writer: Mutex<Option<Arc<Mutex<SegmentWriter>>>>,
     last_maintenance: Mutex<Option<MaintenanceReport>>,
     bg_handles: Mutex<Vec<JoinHandle<()>>>,
@@ -112,9 +115,10 @@ impl CaptureEngine {
             last_click: Mutex::new(None),
             mouse_click_dedup: AtomicU64::new(0),
             typing: Mutex::new(TypingAggregator::default()),
+            recent_keys: Mutex::new((0, String::new())),
+            obs_delta_chars: std::sync::atomic::AtomicU64::new(0),
             ime_staging: Mutex::new(String::new()),
             ime_staging_at: Mutex::new(None),
-            last_emitted_typing: Mutex::new(None),
             active_writer: Mutex::new(None),
             last_maintenance: Mutex::new(None),
             bg_handles: Mutex::new(Vec::new()),
@@ -183,9 +187,10 @@ impl CaptureEngine {
                 .spawn(move || loop {
                     thread::sleep(Duration::from_secs(30));
                     crate::logutil::info(&format!(
-                        "heartbeat capturing={} events={}{}",
+                        "heartbeat capturing={} events={} obs_chars={}{}",
                         engine.is_capturing(),
                         *engine.event_count.read(),
+                        engine.obs_delta_chars.load(std::sync::atomic::Ordering::Relaxed),
                         {
                             #[cfg(windows)]
                             {
@@ -484,96 +489,58 @@ impl CaptureEngine {
         typing.push_text(&staged, ts, wall, app);
     }
 
-    /// Drop EventTap pinyin when AX/UIA delivers committed CJK. Caller holds `pipeline`.
-    pub fn clear_typing_if_ime_raw(&self) {
-        let mut typing = self.typing.lock();
-        if looks_like_ime_raw(typing.text_ref())
-            || typing
-                .text_ref()
-                .chars()
-                .all(|c| c.is_ascii_whitespace() || c == ',' || c == '.' || c == '\'')
-        {
-            typing.clear();
+    /// 1.0.6 — 非键盘时间猜测的纯增量写入（由 `text_delta::ComposerDelta` 去重后的净增量调用）：
+    /// 供 macOS AX 与 Windows UIA 共用。若净增量已在当前未落盘缓冲尾部（键盘刚输入的同一批字）则跳过，
+    /// 避免键盘通道与 AX/UIA 双记；若是听写尾部改字（`removed` 正好在缓冲末尾）则精准替换尾部。
+    /// 记录近 3 秒键盘字符（只由真实键盘入口 `on_key_input` 调用）。
+    fn note_recent_key(&self, keycode: i64, text: Option<&str>) {
+        let now = wall_ms();
+        let mut g = self.recent_keys.lock();
+        if now.saturating_sub(g.0) > 3000 {
+            g.1.clear();
+        }
+        g.0 = now;
+        if keycode == 51 || text == Some("\u{8}") {
+            g.1.pop();
+            return;
+        }
+        if let Some(t) = text {
+            if t.chars().count() <= 64 {
+                g.1.push_str(t);
+                if g.1.chars().count() > 256 {
+                    let drop: String = g.1.chars().skip(g.1.chars().count() - 200).collect();
+                    g.1 = drop;
+                }
+            }
         }
     }
 
-    /// 当前打字缓冲的快照（UIA 路径用来判断「刚才是拼音还是汉字」）。
-    ///
-    /// 2026-10-20 补：`uia_text.rs` 一直在调它，但方法从未实现 ——
-    /// **Windows 端根本编译不过**（`error[E0599]`）。macOS 构建不编
-    /// `uia_text.rs`，所以本地一直没暴露；CI 首跑 Windows 才抓到。
-    #[cfg(windows)]
-    pub fn typing_buffer_snapshot(&self) -> String {
-        self.typing.lock().text_ref().to_string()
-    }
-
-    /// Drop pure-Latin / pinyin from the open typing buffer (UIA will LCP in 汉字).
-    #[cfg(windows)]
-    pub fn clear_latin_typing_buffer(&self) {
-        let mut typing = self.typing.lock();
-        let t = typing.text_ref();
-        if t.is_empty() {
-            return;
-        }
-        if crate::ime::has_cjk(t) {
-            return;
-        }
-        if looks_like_ime_raw(t)
-            || t.chars()
-                .all(|c| c.is_ascii() && (c.is_alphanumeric() || c.is_whitespace() || c == '\''))
+    pub fn ingest_observed_delta(&self, added: &str, removed: &str) {
+        let now = wall_ms();
         {
-            typing.clear();
-        }
-    }
-
-    /// AX/UIA composer diff — one pipeline acquisition; buffer only (idle flush writes).
-    pub fn apply_composer_edit(&self, prev: &str, next: &str) {
-        if prev == next {
-            return;
-        }
-        // Whole-field AX/UIA chrome (Cursor button, settings crumbs) — never buffer.
-        if crate::ime::is_agent_noise_text(next)
-            && (prev.is_empty() || crate::ime::is_agent_noise_text(prev))
-        {
-            return;
+            let g = self.recent_keys.lock();
+            let key_chars: &str = if now.saturating_sub(g.0) <= 3000 { g.1.as_str() } else { "" };
+            if crate::text_delta::is_already_typed_by_keyboard(key_chars, added) {
+                return;
+            }
         }
         let _pipe = self.pipeline.lock();
         if !self.config.read().capture_keyboard {
             return;
         }
-        let app_name = self.current_app_name().unwrap_or_default();
-        let chat = crate::ime::is_chat_app_name(&app_name);
-
-        // WeChat/企微: on-screen composer is ground truth — replace whole buffer.
-        // LCP diffs break when the user deletes mid-string (情爱→亲爱的料子妈).
-        if chat && crate::ime::has_cjk(next) {
-            self.clear_ime_staging();
-            let ts = self.mono_ts();
-            let wall = wall_ts();
-            let app = self.current_app.read().clone();
-            self.typing.lock().replace_all(next, ts, wall, app);
+        let mut typing = self.typing.lock();
+        let Some(next_buf) = crate::text_delta::merge_into_buffer(typing.text_ref(), added, removed) else {
             return;
-        }
-
-        if crate::ime::has_cjk(next) {
-            self.clear_ime_staging();
-            self.clear_typing_if_ime_raw();
-        }
-        let common = crate::ime::char_lcp_len(prev, next);
-        let remove = prev.chars().count().saturating_sub(common);
-        let add: String = next.chars().skip(common).take(800).collect();
-        if crate::ime::is_agent_noise_text(&add) && prev.is_empty() {
-            return;
-        }
-        for _ in 0..remove.min(800) {
-            let _ = self.on_key_input_inner(51, Some("\u{8}".into()), false);
-        }
-        if !add.is_empty() {
-            let _ = self.on_key_input_inner(0, Some(add), false);
-        }
+        };
+        let ts = self.mono_ts();
+        let wall = wall_ts();
+        let app = self.current_app.read().clone();
+        typing.replace_all(&next_buf, ts, wall, app);
+        self.obs_delta_chars.fetch_add(added.chars().count() as u64, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn on_key_input(&self, keycode: i64, text: Option<String>) {
+        self.note_recent_key(keycode, text.as_deref());
         #[cfg(target_os = "macos")]
         let pre_upgrade = {
             let is_enter = text.as_deref() == Some("\n") || keycode == 36 || keycode == 76;
@@ -1389,7 +1356,6 @@ impl CaptureEngine {
         *self.event_count.write() = 0;
         self.recent.write().clear();
         self.typing.lock().clear();
-        *self.last_emitted_typing.lock() = None;
         *self.active_writer.lock() = Some(Arc::new(Mutex::new(writer)));
 
         // Optional screenshots — only while this session runs (checked via is_capturing + writer).
@@ -1487,42 +1453,22 @@ impl CaptureEngine {
                 }
             }
         }
-        // Typing segments: Mac-style incremental — never re-emit the same composer blob.
+        // 1.0.6 — typing 文本规范化：去掉首尾换行/零宽空白（placeholder 噪声已由上游滤掉），
+        // 只跳过空文本与 UI 噪声，不再用全局 `last_emitted_typing` 前缀裁剪（它会误切相邻语音段）。
         if event_type == "typing" {
             if let Some(obj) = data.as_object_mut() {
                 let text = obj
                     .get("text")
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
+                    .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}' || c == '\u{200b}')
                     .to_string();
-                let trimmed = text.trim();
-                if trimmed.is_empty() || crate::ime::is_agent_noise_text(trimmed) {
+                if text.is_empty() || crate::ime::is_agent_noise_text(&text) {
                     return;
                 }
-                let mut last = self.last_emitted_typing.lock();
-                if let Some(prev) = last.as_ref() {
-                    if trimmed == prev {
-                        return;
-                    }
-                    if prev.starts_with(trimmed) {
-                        // Shorter re-capture of already-emitted text.
-                        return;
-                    }
-                    if trimmed.starts_with(prev.as_str()) {
-                        let suffix = &trimmed[prev.len()..];
-                        if suffix.trim().is_empty() || crate::ime::is_agent_noise_text(suffix) {
-                            return;
-                        }
-                        let n = suffix.chars().count();
-                        obj.insert("text".into(), json!(suffix));
-                        obj.insert("char_count".into(), json!(n));
-                        *last = Some(trimmed.to_string());
-                    } else {
-                        *last = Some(trimmed.to_string());
-                    }
-                } else {
-                    *last = Some(trimmed.to_string());
-                }
+                let n = text.chars().count();
+                obj.insert("text".into(), json!(text));
+                obj.insert("char_count".into(), json!(n));
             }
         }
         let event = CaptureEvent {

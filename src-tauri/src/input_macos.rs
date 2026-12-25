@@ -585,24 +585,9 @@ fn dispatch(etype: u32, event: CGEventRef) {
                 let caps = (flags & K_CG_EVENT_FLAG_MASK_ALPHA) != 0;
                 let raw =
                     unicode_from_event(event).or_else(|| keycode_fallback(keycode, shift ^ caps));
-                let chat = eng
-                    .current_app_name()
-                    .map(|n| crate::ax_text::is_chat_app_name(&n))
-                    .unwrap_or(false);
-                let defer_to_ax =
-                    !chat && is_accessibility_trusted() && crate::ax_text::ax_live_editable();
-                let text = if defer_to_ax {
-                    if keycode == 51 {
-                        return;
-                    }
-                    match raw.as_deref() {
-                        Some("\n") | Some("\t") => raw,
-                        Some(t) if t.chars().any(|c| !c.is_ascii()) => raw,
-                        _ => None,
-                    }
-                } else {
-                    raw
-                };
+                // 1.0.6 — 键盘文本始终走键盘通道（逐字母/连续字不再被 defer 吞掉）；
+                // 语音输入（无 KeyDown）产生的输入框增量由 ax_text 的 ComposerDelta 补充并判重。
+                let text = raw;
                 if text.is_none() && keycode != 36 && keycode != 76 && keycode != 48 && keycode != 51
                 {
                     return;

@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#平台支持)
 
-**DeskCap 1.0.5** · macOS 拼音输入法 **DeskCapIME 1.0.3**
+**DeskCap 1.0.6** · macOS 拼音输入法 **DeskCapIME 1.0.3**
 
 本机办公采集与智能体知识沉淀工具。把本机的键盘输入、窗口焦点、粘贴记录成**本地日账**（JSONL，只追加不重写），
 通过局域网 HTTP API 供智能体读取；macOS 另带一个基于 Rime（librime）的拼音输入法 `DeskCapIME`，上屏汉字直接进日账。
@@ -217,6 +217,22 @@ curl -H "Authorization: Bearer $TOKEN" \
   候选框定位**自适应探测**（同宿主连续 3 次 `firstRect` 失败后直接走 `attributes`，省 2 次跨进程 IPC）。
 - 大多数场景仍可直接用系统拼音（DeskCap 通过 EventTap + AX 采拼音）；要 100% 汉字精准时切到「DeskCap拼音」。
 
+### 语音输入的文字采集（1.0.6 起，不开麦克风、不跑 ASR 模型）
+
+- **原理**：macOS 听写、各 App 语音输入、输入法语音功能把话转成文字后是通过 `insertText` 插入输入框的，
+  **不产生键盘 KeyDown**，所以键盘钩子天然看不到。但**输入框的文本确实变了** —— DeskCap 用
+  **macOS Accessibility（AX）/ Windows UI Automation（UIA）读取输入框文本增量**拿到这些已转好的汉字。
+- **为什么不用离线语音识别（whisper.cpp / sherpa-onnx）**：本地 ASR 要常驻麦克风权限，模型 + 推理占用数百 MB 到 GB 级内存、
+  CPU 持续 10–30%，还会录进周围谈话与未上屏语音。语音输入的结果已经在输入框里，直接读文本增量内存增量 **≈ 0–1 MB**、CPU 空闲近 0、无需麦克风权限。
+- **1.0.6 修复的历史问题**：
+  - 旧逻辑 `prev` 为空时把首次读到的文本当「基线」跳过 → 清空输入框后说的第一段话被吞；`AXValue` 为空串被当成「读不到焦点」重置状态 → 下一段被当基线切头。
+    现由共用状态机 `text_delta::ComposerDelta` 明确区分「长草稿基线 / 空框 / 纯追加 / 尾部改字」，**清空后第一段语音完整采集**。
+  - 去掉非 chat 的 `strip_ime_composing`（会把中文开头的英文吃掉）；非输入框角色不再以 `n <= 800` 兜底采集（不再混入窗口标题、代理节点名等 UI 文本）。
+  - 占位提示语（`AXPlaceholderValue` 及内置常见 AI 输入框占位）与空框统一视为 `""`，不入日账也不污染 diff。
+  - 增量通过 `merge_into_buffer` 合入：只认纯追加或未落盘尾部改字（已落盘重排差集绝不重发），并用近 3 秒键盘字符窗口判重（键盘逐字/连续字照常由键盘通道记录，语音增量不与之重复）。
+  - Windows 端 `uia_text.rs` 使用**同一状态机**（对 Win+H 语音输入同理生效）。观测指标：30s 心跳日志含 `obs_chars=`（非键盘增量累计字符数）。
+- **已知边界**：说话发生在**非输入框焦点**（如切换节点、浏览网页时说的，话没有变成任何输入框文本）时，文本既没上屏也不属于键盘事件，纯文本采集不会记录；这部分需用户先切到目标输入框再说。纯语音识别原始音频不在本项目范围内。
+
 **2026-12-25 上游对标**（详表见 `docs/mac-ops.md`）：
 - [WindInput 清风](https://github.com/huanfeng/WindInput)：最新稳定 `v0.136.0`（2026-12-04），预发布 `v0.137.0-beta.2`（2026-12-23），Rust 跨平台，GPL-3.0。
 - [MSIME 水杉](https://github.com/metasequoiaime/msime)：macOS `0.63.0`（main 2026-12-25 仍活跃），Windows `v0.9.0`（2026-12-24），GPL-3.0。
@@ -238,7 +254,7 @@ Squirrel 的双向翻页（`canPageUp`/`canPageDown`）、MSIME 的翻页高度�
 pnpm install
 pnpm tauri build --bundles app && bash scripts/install-macos.sh   # 构建桌面端并安装（Developer ID）
 cargo check --manifest-path src-tauri/Cargo.toml
-cargo test  --manifest-path src-tauri/Cargo.toml                   # 35 个单测
+cargo test  --manifest-path src-tauri/Cargo.toml                   # 45 个单测
 pnpm exec tsc --noEmit
 bash macos-ime/scripts/build-and-install.sh                        # 构建输入法（含 swiftc typecheck）
 ```
@@ -265,7 +281,7 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
 ## 测试与质量
 
-- Rust 单测 **35 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、日志节流、路径穿越防护等）
+- Rust 单测 **45 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、日志节流、路径穿越防护、语音/文本增量状态机等）
 - 前端 `tsc --noEmit` 通过；Vite 构建通过
 - `scripts/rime-type-test.sh`：输入法快速验收
 - 审查历史：`docs/mac-ops.md`、`docs/archive/`

@@ -10,7 +10,7 @@
 //! After idle flush / focus return, `prev` is the baseline; only LCP deltas are applied.
 
 use crate::engine::CaptureEngine;
-use crate::ime::{char_lcp_len, has_cjk, is_chat_app_name, strip_ime_composing};
+use crate::ime::{has_cjk, is_chat_app_name, strip_ime_composing};
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -144,34 +144,20 @@ pub fn snapshot_committed_text(chat: bool) -> Option<String> {
     Some(committed)
 }
 
-fn apply_uia_edit(engine: &CaptureEngine, prev: &str, next: &str) {
-    if prev == next {
-        return;
-    }
-    let add_chars = {
-        let common = char_lcp_len(prev, next);
-        next.chars().count().saturating_sub(common)
-    };
-    if add_chars > 0 {
-        KEY_VIA_UIA.fetch_add(add_chars as u64, Ordering::SeqCst);
-    }
-    engine.apply_composer_edit(prev, next);
-}
-
 pub fn spawn_uia_text_poller(engine: Arc<CaptureEngine>) {
     let _ = thread::Builder::new()
         .name("deskcap-uia".into())
         .spawn(move || {
-            crate::logutil::info("uia poller up (600ms, LCP-only, no full-composer sync)");
+            crate::logutil::info("uia poller up (ComposerDelta shared state machine)");
             let mut auto = UIAutomation::new_direct().ok();
-            let mut prev = String::new();
+            let mut delta = crate::text_delta::ComposerDelta::default();
             let mut prev_app = String::new();
             let mut fail_streak = 0u32;
             loop {
                 let force = FORCE_POLL.swap(false, Ordering::SeqCst);
-                thread::sleep(Duration::from_millis(if force { 120 } else { 600 }));
+                thread::sleep(Duration::from_millis(if force { 120 } else { 450 }));
                 if !engine.is_capturing() {
-                    prev.clear();
+                    delta.reset();
                     prev_app.clear();
                     mark_uia_cjk(false);
                     continue;
@@ -179,7 +165,6 @@ pub fn spawn_uia_text_poller(engine: Arc<CaptureEngine>) {
                 if !engine.config.read().capture_keyboard {
                     continue;
                 }
-                // Hook-safe checks only — window poller owns focus/exclusion.
                 if !engine.gate_input_fast() {
                     continue;
                 }
@@ -188,7 +173,7 @@ pub fn spawn_uia_text_poller(engine: Arc<CaptureEngine>) {
                     continue;
                 }
                 if app != prev_app {
-                    prev.clear();
+                    delta.reset();
                     prev_app = app.clone();
                     mark_uia_cjk(false);
                 }
@@ -213,54 +198,29 @@ pub fn spawn_uia_text_poller(engine: Arc<CaptureEngine>) {
                 let Some((_role, value)) = read else {
                     fail_streak = fail_streak.saturating_add(1);
                     if fail_streak > 40 {
-                        auto = None; // recreate COM after sustained failures
+                        auto = None;
                         fail_streak = 0;
                     }
                     continue;
                 };
                 fail_streak = 0;
 
-                let committed = strip_ime_composing(&value);
-                // Chat: only CJK via UIA (pinyin stays on keyboard staging when UIA weak).
-                // Other apps: UIA for committed 汉字; Latin/ASCII comes from VK map on the hook.
-                if !has_cjk(&committed) {
-                    continue;
-                }
-                mark_uia_cjk(true);
-                if committed == prev {
-                    continue;
-                }
+                let cleaned = crate::text_delta::strip_invisibles(&strip_ime_composing(&value));
+                let text = if crate::text_delta::is_placeholder_text(&cleaned, None) {
+                    ""
+                } else {
+                    cleaned.trim()
+                };
+                mark_uia_cjk(has_cjk(text));
 
-                let buf = engine.typing_buffer_snapshot();
-                let had_latin = !buf.is_empty() && !has_cjk(&buf);
-                // Drop staged pinyin so LCP does not fight Latin leftovers.
-                if had_latin {
-                    engine.clear_latin_typing_buffer();
-                }
-
-                // Focus enter / after app switch: baseline only — do not ingest whole draft.
-                if prev.is_empty() {
-                    // Only seed when pinyin was in-flight (IME just committed into an empty prev).
-                    // Never seed when buffer was already empty — that re-captures a short draft
-                    // after idle flush + focus return.
-                    if had_latin && committed.chars().count() <= 80 {
-                        apply_uia_edit(&engine, "", &committed);
+                // 与 macOS AX 共用同一个增量状态机：Win+H 语音输入同样不走键盘钩子，而由输入框文本产生。
+                if let Some((removed, added)) = delta.feed(&app, text) {
+                    if chat && !has_cjk(&added) {
+                        continue;
                     }
-                    prev = committed;
-                    continue;
+                    KEY_VIA_UIA.fetch_add(added.chars().count() as u64, Ordering::SeqCst);
+                    engine.ingest_observed_delta(&added, &removed);
                 }
-
-                // Long document jump (scroll / replace): re-baseline, do not dump.
-                if committed.chars().count() > 2000
-                    && char_lcp_len(&prev, &committed) < prev.chars().count() / 4
-                {
-                    prev = committed;
-                    continue;
-                }
-
-                // Incremental only — same as macOS AX.
-                apply_uia_edit(&engine, &prev, &committed);
-                prev = committed;
             }
         });
 }
