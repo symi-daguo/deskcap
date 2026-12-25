@@ -43,14 +43,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS arm64 托管队列高峰排队常超 15 分钟被系统取消；改用 Intel macos-13 队列
-          # 交叉编译原生 aarch64（Apple Silicon）目标，产出仍是 *_aarch64.dmg 并走 Developer ID + 公证。
-          - os: macos-13
-            target: aarch64-apple-darwin
+          # macos-latest（macOS 26 arm64）高峰排队常超 15 分钟被系统取消；桌面 dmg 固定使用
+          # macos-15（macOS 15 arm64 独立镜像池）原生编译 aarch64，绕开最新池挤兑且无需交叉编译。
+          - os: macos-15
+            target: ''
             label: macOS (dmg)
             bundles: dmg
             artifact: DeskCap-macOS
-            path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+            path: src-tauri/target/release/bundle/dmg/*.dmg
           - os: windows-latest
             target: ''
             label: Windows (nsis)
@@ -71,10 +71,6 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
-
-      - name: Add cross Rust target (macOS aarch64 on Intel runner)
-        if: matrix.target != ''
-        run: rustup target add ${{ matrix.target }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -131,10 +127,6 @@ jobs:
       - name: Build bundle (${{ matrix.bundles }})
         shell: bash
         env:
-          MACOSX_DEPLOYMENT_TARGET: "10.15"
-          CC_aarch64_apple_darwin: clang
-          CFLAGS_aarch64_apple_darwin: -arch arm64 -mmacosx-version-min=10.15
-          CXXFLAGS_aarch64_apple_darwin: -arch arm64 -mmacosx-version-min=10.15
         # 注意：这里**不要**传 APPLE_ID / APPLE_TEAM_ID / APPLE_PASSWORD。
         # Tauri 只要看到这些变量存在（哪怕是空字符串）就会尝试公证，
         # 没有 Team ID 直接失败：`failed to notarize app: Team ID must be ...`。
