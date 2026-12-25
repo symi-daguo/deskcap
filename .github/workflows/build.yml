@@ -1,4 +1,4 @@
-﻿name: build
+name: build
 
 # 统一构建：三端编译 + 打包 + 产出可下载安装包。
 #
@@ -43,12 +43,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # macOS arm64 托管队列高峰排队常超 15 分钟被系统取消；改用 Intel macos-13 队列
+          # 交叉编译原生 aarch64（Apple Silicon）目标，产出仍是 *_aarch64.dmg 并走 Developer ID + 公证。
+          - os: macos-13
+            target: aarch64-apple-darwin
             label: macOS (dmg)
             bundles: dmg
             artifact: DeskCap-macOS
-            path: src-tauri/target/release/bundle/dmg/*.dmg
+            path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           - os: windows-latest
+            target: ''
             label: Windows (nsis)
             bundles: nsis
             artifact: DeskCap-Windows
@@ -68,6 +72,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Add cross Rust target (macOS aarch64 on Intel runner)
+        if: matrix.target != ''
+        run: rustup target add ${{ matrix.target }}
+
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
@@ -81,7 +89,7 @@ jobs:
 
       # ── macOS：有证书就 Developer ID 签名，没有就 ad-hoc ──
       - name: Import Apple certificate (macOS, optional)
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -108,7 +116,7 @@ jobs:
       # 有证书才用 "Developer ID Application"。secrets 不能出现在 if: 里，
       # 所以写进 GITHUB_ENV 让后续 step 继承。
       - name: Pick signing identity (macOS)
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         env:
           HAS_CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
         run: |
@@ -121,15 +129,26 @@ jobs:
           fi
 
       - name: Build bundle (${{ matrix.bundles }})
+        shell: bash
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.15"
+          CC_aarch64_apple_darwin: clang
+          CFLAGS_aarch64_apple_darwin: -arch arm64 -mmacosx-version-min=10.15
+          CXXFLAGS_aarch64_apple_darwin: -arch arm64 -mmacosx-version-min=10.15
         # 注意：这里**不要**传 APPLE_ID / APPLE_TEAM_ID / APPLE_PASSWORD。
         # Tauri 只要看到这些变量存在（哪怕是空字符串）就会尝试公证，
         # 没有 Team ID 直接失败：`failed to notarize app: Team ID must be ...`。
         # 需要签名/公证时由 Notarize step 单独处理，build 只用
         # GITHUB_ENV 里的 APPLE_SIGNING_IDENTITY（无证书为 "-"，即 ad-hoc）。
-        run: pnpm tauri build --bundles ${{ matrix.bundles }}
+        run: |
+          if [ -n "${{ matrix.target }}" ]; then
+            pnpm tauri build --bundles "${{ matrix.bundles }}" --target "${{ matrix.target }}"
+          else
+            pnpm tauri build --bundles "${{ matrix.bundles }}"
+          fi
 
       - name: Notarize (macOS, optional)
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -142,7 +161,7 @@ jobs:
           fi
           # 注意：Tauri 打 `--bundles dmg` 后会把 bundle/macos/*.app 清掉，
           # 所以这里公证 **dmg 本身**（Apple 支持，也是标准做法）。
-          DMG=$(ls src-tauri/target/release/bundle/dmg/*.dmg | head -1)
+          DMG=$(ls ${{ matrix.path }} | head -1)
           echo "公证 dmg: $DMG"
           xcrun notarytool submit "$DMG" \
             --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" \
