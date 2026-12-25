@@ -322,6 +322,15 @@ async fn ime_commit(
     if text.chars().count() > 2000 {
         return Err((StatusCode::BAD_REQUEST, "text too long".into()));
     }
-    let n = engine.ingest_ime_commit(&text, body.app.as_deref(), body.source.as_deref());
+    // 1.0.5 — 元数据长度上限：防止持 token 方写入超大 app / source 把日账撑爆。
+    let app = body
+        .app
+        .as_deref()
+        .map(|s| s.chars().take(200).collect::<String>());
+    let source = body
+        .source
+        .as_deref()
+        .map(|s| s.chars().take(64).collect::<String>());
+    let n = engine.ingest_ime_commit(&text, app.as_deref(), source.as_deref());
     Ok(Json(serde_json::json!({ "ok": true, "ingested": n })))
 }

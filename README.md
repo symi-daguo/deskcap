@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#平台支持)
 
-**DeskCap 1.0.4** · macOS 拼音输入法 **DeskCapIME 1.0.2**
+**DeskCap 1.0.5** · macOS 拼音输入法 **DeskCapIME 1.0.3**
 
 本机办公采集与智能体知识沉淀工具。把本机的键盘输入、窗口焦点、粘贴记录成**本地日账**（JSONL，只追加不重写），
 通过局域网 HTTP API 供智能体读取；macOS 另带一个基于 Rime（librime）的拼音输入法 `DeskCapIME`，上屏汉字直接进日账。
@@ -93,15 +93,20 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 
 采集端在本机监听 `8765` 端口：
 
-| 端点 | 说明 |
-|---|---|
-| `GET /health` | 健康检查（无需令牌） |
-| `GET /status` | 运行状态（含 `mem_mb` / `mem_peak_mb` / 权限 / 采集计数） |
-| `GET /knowledge/day/summary?date=YYYY-MM-DD` | 当天摘要（智能体首选） |
-| `GET /knowledge/day?date=YYYY-MM-DD` | 当天正文（仅在摘要有内容时拉） |
-| `POST /ime/commit` | 输入法上屏汉字提交 |
+除 `/health` 外全部需要 `Authorization: Bearer <个人令牌>`；令牌在「DeskCap 设置 → 接入」查看，**每台机器不同，勿混用**。
+除 `/ime/commit`（仅本机输入法上报上屏文本）外，所有接口**只读**，外部无法通过 HTTP 修改配置或启停采集。
 
-访问需 `Authorization: Bearer <个人令牌>`；令牌在「DeskCap 设置 → 接入」查看，**每台机器不同，勿混用**。
+| 端点 | 鉴权 | 说明 |
+|---|---|---|
+| `GET /health` | 无 | 健康检查与能力标志（含版本号，无正文内容） |
+| `GET /status` | Bearer | 运行状态（`state` / `mem_mb` / `mem_peak_mb` / 权限 / 采集计数 / `sessions_bytes`） |
+| `GET /events?limit=&since=` | Bearer | 最近文本事件增量（默认 50，上限 200） |
+| `GET /knowledge?limit=&since=` | Bearer | 最近内存环文本（约 80 条，`limit` 上限 500） |
+| `GET /knowledge/day/summary?date=YYYY-MM-DD` | Bearer | 当天聚合摘要（点击次数 / 应用排名 / 小时分布，无正文，智能体首选） |
+| `GET /knowledge/day?date=YYYY-MM-DD&since=&limit=` | Bearer | 当天正文（仅 `typing` + `clipboard_*`，不含点击流；`limit` 上限 2000） |
+| `GET /days` | Bearer | 日账日期列表 |
+| `GET /config` | Bearer | 公开配置（**不返回 token**） |
+| `POST /ime/commit` | Bearer | DeskCapIME 上屏文本上报（`text` 非空且 ≤2000 字） |
 
 ```bash
 # 读取今天的摘要
@@ -110,6 +115,50 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```
 
 局域网部署、防火墙放行（TCP 8765）与安全细则见 `SECURITY.md` 与 `docs/mac-ops.md`。
+
+---
+
+## 目录结构
+
+```
+├── src/                          # 前端工作台（React 19 + TypeScript + Vite）
+│   ├── App.tsx                   # 三页签主界面（工作台 / 设置 / Agent）与状态轮询
+│   ├── DayTimeline24.tsx         # 24h 时间轴（vis-timeline）
+│   ├── DayPickerPanel.tsx        # 日期选择面板（react-day-picker）
+│   └── App.css                   # 深/浅色 token、布局与过渡动效
+├── src-tauri/                    # Rust 采集端（Tauri 2）
+│   ├── src/                      # engine（采集流水线）/ api（HTTP 服务）/ daybook（日账）/ writer（批量缓冲）
+│   │                             # input_macos / input_windows（键鼠钩子）/ ax_text / uia_text / wechat_mac
+│   │                             # privacy（密钥脱敏）/ maintenance（清理备份）/ meminfo / logutil / config
+│   ├── Cargo.toml                # Rust 依赖与版本
+│   ├── tauri.conf.json           # 窗口 / 打包 / 随包许可资源配置
+│   ├── icons/                    # 应用与托盘图标
+│   └── icon-masters/             # 图标源母版（icon-mac.png / icon-win.png）
+├── macos-ime/                    # macOS 拼音输入法（Swift + InputMethodKit + librime）
+│   ├── Sources/DeskCapIME/       # main / Controller / RimeEngine / CandidateWindow / Bridge / Glossary / IMELog
+│   ├── rime-data/                # Rime 方案与词库（LGPL-3.0）+ 本地译词表
+│   ├── Resources/                # 输入法图标
+│   └── scripts/                  # 编译、签名、公证、装机脚本
+├── scripts/                      # 桌面端装机、TCC 修复、图标生成脚本
+├── skills/deskcap/               # 随应用内置给 Agent 复制的 Skill 文本（Agent 页签内可复制）
+├── docs/                         # 运维、采集、输入法文档；历史验证/审查归档在 docs/archive/
+├── licenses/                     # 第三方许可全文（LGPL/GPL/Apache-2.0/BSD-3-Clause/Unicode v3）
+├── THIRD-PARTY-NOTICES.md        # 第三方组件、来源与许可清单
+├── SECURITY.md                   # 安全模型与数据流向核对表
+├── .node-version                 # Node 基线 24（与 CI node-version 一致；>=24）
+└── .github/workflows/build.yml   # 唯一分发构建入口（macOS dmg / Windows nsis / IME zip）
+```
+
+## 技术栈
+
+| 层 | 选型与版本（2026-12-25 与上游核对） |
+|---|---|
+| 桌面外壳 | Tauri **2.13.1**（tauri-build 2.8.1），Rust stable（edition 2021），单实例 `tauri-plugin-single-instance` 2.5.5、自启动 `tauri-plugin-autostart` 2.7.0 |
+| 采集与系统接口 | macOS：CGEventTap / Accessibility AX / Vision OCR（FFI 直调）；Windows：`WH_KEYBOARD_LL` + 键轮询回退 + Raw Input（无 `WH_MOUSE_LL`）+ `uiautomation` 0.26；窗口定位 `active-win-pos-rs` 0.11；截图 `xcap` 0.11.0（默认关闭）；剪贴板 `arboard` 3.7 |
+| 存储与网络 | 本地 JSONL（`serde_json` 1.0 + 64 KB BufWriter，批量 flush，append-only）；HTTP `axum` 0.8.9 / `tokio` 1.55.0（仅监听 `:8765`，Bearer constant-time 鉴权） |
+| 前端 | React **19.3.1**、TypeScript **7.1.2**、Vite **8.4.6**（@vitejs/plugin-react 6.4.0）、vis-timeline **8.8.0**、react-day-picker 10.0.3、date-fns 4.4.0 |
+| 输入法（仅 macOS） | Swift + InputMethodKit（IMK）+ **librime**（动态链接 `.dylib`，BSD-3-Clause；Rime 词库数据 LGPL-3.0）+ 自研候选面板/词频/译词；译词补充数据 Unicode Unihan（Unicode License v3） |
+| 构建与运行时 | Node **>=24**（本机 v26.15.0，CI 24）+ pnpm 11 + Rust stable + Xcode Command Line Tools；统一分发构建走 GitHub Actions（`.github/workflows/build.yml`） |
 
 ---
 
@@ -123,28 +172,33 @@ curl -H "Authorization: Bearer $TOKEN" \
 | 排除 | 支付 / 密码窗口默认跳过；截图像素默认关闭（`screenshot_interval_secs=0`） |
 | 写入 | 日账与会话均为 **append-only**，不反复重写同一文件 |
 | 保留 | `retention_days=14`、`max_disk_mb=1024`；后台维护**每 6 小时自动清理**（超限先删最旧 session，再删最旧日账） |
-| 令牌 | `dc_` + UUID v4，文件权限 0600；比较为 constant-time |
+| 令牌 | `dc_` + UUID v4，文件权限 0600；比较为 constant-time；`/config` 与 `/health` 均不返回令牌 |
+| 文件权限 | 数据目录与日志目录 `0700`；日账 / 会话 / 日志 / 备份文件 `0600` |
+| 许可证随包 | 桌面与输入法 `.app/Contents/Resources/` 内含 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` 全文 |
 
 ---
 
 ## 资源占用与长期运行
 
-实测（macOS，运行 7.5 小时，活动监视器口径 `phys_footprint`）：
+实测（macOS，`/status` 自报 `phys_footprint` 口径与系统资源监视）：
 
 | 项 | 实测 |
 |---|---|
-| DeskCap 内存 | 约 **35–100 MB**（`/status` 自报 `mem_mb`，峰值记录在 `mem_peak_mb`） |
-| DeskCapIME 内存 | 约 **15–40 MB** |
-| CPU | 空闲时 0.0%–0.5% |
-| 磁盘（30 天后） | 日账 + 会话约 **50–80 MB**（上限 1024 MB，占 < 8%）；日志轮转上限 3 MB |
-| 日志 | 单文件 2 MB 轮转；错误日志只保留可定位的问题（`lag input_worker`） |
+| DeskCap 内存 | 约 **33–70 MB**（`/status` 自报 `mem_mb`，峰值在 `mem_peak_mb`，长稳不线性增长） |
+| DeskCapIME 内存 | 约 **13–40 MB**（RSS） |
+| CPU | 空闲时约 0%–1%（进程级；避免把 `ps %cpu` 生命周期平均当瞬时值看） |
+| 磁盘 | 日账 + 会话常态 **~35 MB**（上限 1024 MB，`retention_days=14`，超限自动删最旧） |
+| 日志 | `deskcap.log` 单文件 2 MB rename 轮转（仅 `.1` 一份）；`ime.log` 512 KB rename 轮转（仅 `.1` 一份） |
 
 - 磁盘维护：`retention_days` / `max_disk_mb` 由**唯一后台线程** `deskcap-maint` 执行（启动 60 秒后首次、之后每 6 小时），
   日志可 `grep 'maintenance auto:'` 核对。
-- 输入线程有界：微信 AX 汉字恢复走**独立后台线程 + 150ms 有界等待**，超时退回拼音 buffer，
-  不再拖住 `input_worker`（30 天日志：`lag input_worker` max 从 9631ms 降至 < 500ms）。
-- 1.0.4 收敛：合并重复维护线程（曾 5s/30min 与 60s/6h 两套并存）；`/status` 单次 `proc_pid_rusage`
-  同时取当前/峰值内存；LAN IP 30 秒缓存；输入法列表守护先 `defaults read` 快查（缺失才起修复脚本）。
+- **1.0.5 修复输入线程延迟根因**：此前 `emit_typing_segment` 的兜底恢复仍在输入线程**同步**调用无界
+  `recover_chinese_on_send`（两次 deep AX + sleep + OCR 子进程等待），绕过了 1.0.3 的 150ms 后台等待。
+  现已删除该无界函数，**所有**汉字恢复统一走后台线程 + 150ms 有界等待；且只在缓冲区内确有未落盘文本时才触发。
+- **日志降噪与防擦写**：微信恢复 `miss`/`budget_exhausted` 日志改 60s 节流；IME 热路径定位日志默认关闭（`IMEDebugLog` 开启）；
+  两份日志超限时都只做一次原子 `rename`（不全文重写）。IME 词频统计改脏标记写入（无新选词时 0 写盘）；
+  IME 候选框排序不再每键整表复制字典。
+- 1.0.4 收敛：`/status` 单次 `proc_pid_rusage` 同时取当前/峰值内存；LAN IP 30 秒缓存；输入法列表守护先 `defaults read` 快查。
 
 ---
 
@@ -163,25 +217,28 @@ curl -H "Authorization: Bearer $TOKEN" \
   候选框定位**自适应探测**（同宿主连续 3 次 `firstRect` 失败后直接走 `attributes`，省 2 次跨进程 IPC）。
 - 大多数场景仍可直接用系统拼音（DeskCap 通过 EventTap + AX 采拼音）；要 100% 汉字精准时切到「DeskCap拼音」。
 
-**2026-12 上游对标**（详表见 `docs/mac-ops.md`）：
-[WindInput 清风](https://github.com/huanfeng/WindInput)（~2k★，Rust 跨平台，GPL-3.0）、
-[MSIME 水杉](https://github.com/metasequoiaime/msime)（~1.7k★，GPL-3.0，PRIVACY 逐条可核对）、
-[ds-input](https://github.com/madeye/ds-input)（LLM 整句拼音，MIT）、
-[KeyCastr](https://github.com/keycastr/keycastr) / [Keyty](https://github.com/keytyapp/Keyty)（按键可视化）。
-结论：**内核不替换**（GPL-3.0 与 MIT 分发不兼容，且无 Agent 日账接口；LLM 方案要上传输入内容，违背 local_only），
-只吸收「轻量」与「隐私逐条可核对」——落点见 `SECURITY.md` 数据流向核对表与 1.0.4 资源收敛。
+**2026-12-25 上游对标**（详表见 `docs/mac-ops.md`）：
+- [WindInput 清风](https://github.com/huanfeng/WindInput)：最新稳定 `v0.136.0`（2026-12-04），预发布 `v0.137.0-beta.2`（2026-12-23），Rust 跨平台，GPL-3.0。
+- [MSIME 水杉](https://github.com/metasequoiaime/msime)：macOS `0.63.0`（main 2026-12-25 仍活跃），Windows `v0.9.0`（2026-12-24），GPL-3.0。
+- [Squirrel 鼠须管](https://github.com/rime/squirrel)：最新稳定 tag `1.1.2`（2026-01-14），rolling `latest` 构建 2026-12-22 更新，GPL-3.0。
+- 引擎库 [librime](https://github.com/rime/librime)：上游最新 release `1.19.0`（2026-12-19）；本机 Homebrew 打包为 1.17.0（动态链接原样分发）。
+
+结论：**内核不替换**（上游均为 GPL-3.0，与 MIT 分发不兼容；WindInput/MSIME 无 Agent 日账接口）。
+IME 1.0.3 吸收了上游的设计理念（**独立实现，未复制 GPL 代码**）：
+Squirrel 的双向翻页（`canPageUp`/`canPageDown`）、MSIME 的翻页高度记忆（`flipDecisionHeight`，防翻页上下跳动），
+并自研修正了底部翻转几何、选中态圆角胶囊与词频脏写。
 
 ---
 
 ## 开发与构建
 
-**要求**：Node **>= 24**、pnpm 11、Rust stable（1.8x+）、macOS 需 Xcode Command Line Tools。
+**要求**：Node **>= 24**、pnpm 11、Rust stable（edition 2021；本机 1.99.1）、macOS 需 Xcode Command Line Tools。
 
 ```bash
 pnpm install
 pnpm tauri build --bundles app && bash scripts/install-macos.sh   # 构建桌面端并安装（Developer ID）
 cargo check --manifest-path src-tauri/Cargo.toml
-cargo test  --manifest-path src-tauri/Cargo.toml                   # 34 个单测
+cargo test  --manifest-path src-tauri/Cargo.toml                   # 35 个单测
 pnpm exec tsc --noEmit
 bash macos-ime/scripts/build-and-install.sh                        # 构建输入法（含 swiftc typecheck）
 ```
@@ -199,8 +256,8 @@ python3 scripts/gen-icons.py   # 抠掉 Win 外围直角底板 → pnpm tauri ic
 
 | 平台 | 规范 |
 |------|------|
-| Windows | 源图只有圆角 logo、**外沿透明**；[Microsoft](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons) 32-bit alpha ICO；Tauri `pnpm tauri icon` |
-| macOS | [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/app-icons)：`icon-mac.png` 不透明全铺，系统裁圆角 |
+| Windows | 源图（`src-tauri/icon-masters/icon-win.png` 或根 `app-icon.png`）只有圆角 logo、**外沿透明**；[Microsoft](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-icons) 32-bit alpha ICO；Tauri `pnpm tauri icon` |
+| macOS | [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/app-icons)：`src-tauri/icon-masters/icon-mac.png` 不透明全铺，系统裁圆角 |
 
 Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
@@ -208,7 +265,7 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
 ## 测试与质量
 
-- Rust 单测 **34 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、路径穿越防护等）
+- Rust 单测 **35 个**（日账、隐私脱敏、IME 解析、配置、内存自报、LAN IP 缓存、日志节流、路径穿越防护等）
 - 前端 `tsc --noEmit` 通过；Vite 构建通过
 - `scripts/rime-type-test.sh`：输入法快速验收
 - 审查历史：`docs/mac-ops.md`、`docs/archive/`
@@ -220,7 +277,8 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 - 本项目自研代码以 **MIT** 许可发布（见 `LICENSE`）。
 - 其中 Rime 数据与运行时为 **LGPL-3.0**（`luna_pinyin.*`、`pinyin.yaml`、`essay.txt` 等），
   必须随包分发其许可全文；完整第三方清单与 LGPL 合规措施见 `THIRD-PARTY-NOTICES.md`，许可原文在 `licenses/`。
-- 文档与代码均经过脱敏（无个人姓名、Team ID、内网地址、密钥）。
+- 文档与代码均经过脱敏（无个人姓名、Team ID、内网地址、密钥、本机卷路径）；`licenses/` 含全部引用许可全文。
+- 安装包内 `Contents/Resources/` 已随附 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（满足 LGPL-3.0 / Unicode v3 / BSD-3 再分发条款）。
 
 ---
 

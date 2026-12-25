@@ -75,7 +75,9 @@ final class RimeEngine {
       shared.withCString { sharedPtr in
         "DeskCap".withCString { distName in
           "deskcap".withCString { codeName in
-            "0.6".withCString { ver in
+            // 1.0.3 — distribution_version 跟随 bundle 版本（此前硬编码 "0.6" 已脱节）。
+            let bundleVer = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.3"
+            bundleVer.withCString { ver in
               "rime.deskcap".withCString { app in
                 traits.shared_data_dir = sharedPtr
                 traits.user_data_dir = userPtr

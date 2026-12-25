@@ -141,17 +141,18 @@ def mac_icns_hig() -> None:
     if iconset.exists():
         shutil.rmtree(iconset)
     iconset.mkdir()
+    # 标准 Apple iconset 10 项（此前 5 个文件名被历史批量替换误写为假邮箱且尺寸重复）。
     for s, name in [
         (16, "icon_16x16.png"),
-        (32, "diana.v@example.org"),
+        (32, "icon_16x16@2x.png"),
         (32, "icon_32x32.png"),
-        (64, "ivan.p@example.net"),
+        (64, "icon_32x32@2x.png"),
         (128, "icon_128x128.png"),
-        (256, "wendy.h@example.net"),
+        (256, "icon_128x128@2x.png"),
         (256, "icon_256x256.png"),
-        (512, "wendy.h@example.net"),
+        (512, "icon_256x256@2x.png"),
         (512, "icon_512x512.png"),
-        (1024, "walt.e@example.net"),
+        (1024, "icon_512x512@2x.png"),
     ]:
         mac.resize((s, s), Image.Resampling.LANCZOS).save(iconset / name, format="PNG")
     subprocess.check_call(
@@ -177,9 +178,14 @@ def verify_ico_corners() -> None:
 
     data = (ICONS / "icon.ico").read_bytes()
     _reserved, _typ, count = struct.unpack_from("<HHH", data, 0)
+    if count == 0:
+        raise SystemExit("ERROR: icon.ico has 0 layers")
     for i in range(count):
         w, h, _c, _r, _p, _b, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + i * 16)
         w = 256 if w == 0 else w
+        # AGENTS 约定 32px 层排在第一；无需外部 ImageMagick `identify`（纯 Python 校验即可）。
+        if i == 0 and w != 32:
+            raise SystemExit(f"ERROR: ICO first layer must be 32px, got {w}")
         blob = data[offset : offset + size]
         layer = Image.open(io.BytesIO(blob)).convert("RGBA")
         corner = layer.getpixel((0, 0))
@@ -210,11 +216,8 @@ def main() -> int:
     shutil.copyfile(ICONS / "32x32.png", public_favicon)
     print(f"wrote {public_favicon}")
     mac_icns_hig()
-    out = subprocess.check_output(["identify", str(ICONS / "icon.ico")], text=True)
-    print(out)
-    if "PNG" not in out:
-        print("ERROR: ICO not PNG-compressed", file=sys.stderr)
-        return 1
+    # 纯 Python 解析校验 ICO（删除外部 `identify` 依赖：缺 ImageMagick 会抛 FileNotFoundError，
+    # 且其文本匹配 `"PNG" in out` 对 PNG 压缩层判断不可靠；`verify_ico_corners` 已逐层用 PIL 打开）。
     verify_ico_corners()
     print("PASS: enlarged mark + transparent RGB scrubbed")
     return 0

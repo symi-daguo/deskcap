@@ -8,8 +8,9 @@
     python3 macos-ime/scripts/gen-glossary.py          # 写入 rime-data/glossary.en.tsv
     python3 macos-ime/scripts/gen-glossary.py --check  # 只校验，不写（CI 用）
 
-来源与许可：下方 CHARS / WORDS 为 DeskCap 自撰的常用词释义，不含任何第三方词库
-数据。要换更大的词表，替换本脚本的数据区，或直接往用户目录放
+来源与许可：下方 CHARS / WORDS 为 DeskCap 自撰常用词（优先，MIT）；若传 `--unihan` 会用
+Unicode Unihan `kDefinition` 补充单字（Unicode License v3，见 THIRD-PARTY-NOTICES §2b）。
+要换更大的词表，替换数据区或直接往用户目录放
 `~/Library/Application Support/DeskCap/rime/glossary.en.tsv` 覆盖（无需重新打包）。
 """
 

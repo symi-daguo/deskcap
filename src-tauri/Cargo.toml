@@ -1,6 +1,6 @@
 [package]
 name = "deskcap"
-version = "1.0.4"
+version = "1.0.5"
 license = "MIT"
 description = "DeskCap — 本机键鼠/打字采集与智能体知识沉淀工具"
 authors = ["DeskCap"]
@@ -18,7 +18,7 @@ tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 active-win-pos-rs = "0.11"
-xcap = "0.10"
+xcap = "0.11"
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "net", "time", "fs", "io-util"] }
 parking_lot = "0.13"

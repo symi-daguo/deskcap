@@ -29,9 +29,12 @@ final class Glossary {
   private let lock = NSLock()
   /// lang -> 词表。空字典代表"该语言没有可用词表"（负缓存，避免每键都读盘）。
   private var cache: [String: [String: String]] = [:]
-  /// `UserDefaults.string(forKey:)` 的同步读缓存。`lookup` 每键调 9 次，
-  /// 不缓存等于每敲一个字母放大成一次 plist 读。只在 `invalidate()` 时失效。
+  /// 当前语言的短 TTL（2s）缓存：既不让 5–9 次 `lookup` 每键重复读 plist，
+  /// 又能在设置页 `defaults write GlossaryLanguage` 后几秒内自动生效。
+  /// 1.0.3 修 —— 旧实现永久缓存，失效方法 `invalidate()` 无任何调用方，
+  /// 导致工作台切换译词语言后一直不生效（必须重启输入法）。
   private var cachedLang: String?
+  private var cachedLangAt: TimeInterval = 0
 
   private init() {}
 
@@ -80,9 +83,12 @@ final class Glossary {
   private static let maxEntries = 50_000
 
   /// 当前学习语言，同步在 `language` 之后使用（热路径，不读 UserDefaults）。
+  private static let langTTL: TimeInterval = 2.0
+
   private func cachedLanguage() -> String {
+    let now = Date().timeIntervalSince1970
     lock.lock()
-    if let cached = cachedLang {
+    if let cached = cachedLang, now - cachedLangAt < Self.langTTL {
       lock.unlock()
       return cached
     }
@@ -93,6 +99,7 @@ final class Glossary {
     let resolved = raw.isEmpty ? "off" : raw
     lock.lock()
     cachedLang = resolved
+    cachedLangAt = now
     lock.unlock()
     return resolved
   }
@@ -101,14 +108,6 @@ final class Glossary {
   func warmUp() {
     _ = cachedLanguage()
     _ = entries(for: cachedLanguage())
-  }
-
-  /// 丢弃缓存。换词表文件后调用；下次 `lookup` 会重新读盘。
-  func invalidate() {
-    lock.lock()
-    cache.removeAll()
-    cachedLang = nil
-    lock.unlock()
   }
 
   /// 取（并缓存）某语言的词表；该语言无数据返回 `nil`。

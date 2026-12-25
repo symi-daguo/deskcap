@@ -35,6 +35,7 @@ final class CandidateUI {
   private let panel: CandidatePanel
   private let root = NSStackView()
   private let candStack = NSStackView()
+  private let prevLabel = NSTextField(labelWithString: "‹")
   private let moreLabel = NSTextField(labelWithString: "∨")
   private var candLabels: [NSTextField] = []
   private let pageSize = 5   // 0.6.62 — 与 rime default.yaml page_size 一致（系统拼音默认 5）
@@ -104,6 +105,8 @@ final class CandidateUI {
 
     moreLabel.font = .systemFont(ofSize: 14, weight: .medium)
     moreLabel.textColor = .tertiaryLabelColor
+    prevLabel.font = .systemFont(ofSize: 14, weight: .medium)
+    prevLabel.textColor = .tertiaryLabelColor
 
     for _ in 0..<pageSize {
       let lab = NSTextField(labelWithString: "")
@@ -117,6 +120,11 @@ final class CandidateUI {
       lab.drawsBackground = false
       lab.isEditable = false
       lab.isHidden = true
+      // 1.0.3 — 选中态用 label 圆角背景层绘制（替代字符背景色的直角「荧光笔」块）。
+      lab.wantsLayer = true
+      lab.layer?.cornerRadius = 6
+      lab.layer?.masksToBounds = true
+      lab.drawsBackground = false
       // 单条候选宽度上限：一条长释义不能把 9 个 chip 一起顶出屏幕。
       let widthCap = lab.widthAnchor.constraint(lessThanOrEqualToConstant: 170)
       widthCap.priority = .defaultHigh
@@ -136,6 +144,7 @@ final class CandidateUI {
     root.spacing = 8
     root.edgeInsets = NSEdgeInsets(top: 2, left: 14, bottom: 4, right: 14)   // 0.6.70 — 单行 chip：上/下内边距收紧，视觉间隙 ≈5pt
     root.translatesAutoresizingMaskIntoConstraints = false
+    root.addArrangedSubview(prevLabel)
     root.addArrangedSubview(candStack)
     root.addArrangedSubview(moreLabel)
     bg.addSubview(root)
@@ -166,12 +175,17 @@ final class CandidateUI {
         candLabels[i].attributedStringValue = chip(
           num: i + 1, text: candidates[i], gloss: gloss, selected: i == highlighted
         )
+        candLabels[i].drawsBackground = (i == highlighted)
+        candLabels[i].backgroundColor = NSColor.controlAccentColor
         candLabels[i].isHidden = false
       } else {
         candLabels[i].isHidden = true
       }
     }
-    moreLabel.isHidden = pageCount <= 1
+    // 1.0.3 — 借鉴 Squirrel `canPageUp` / `canPageDown` 与 MSIME 双向 Pager：
+    // 支持点 ‹ 上一页 / ∨ 下一页；`page + 1 >= pageCount` 修「最后一页仍显示 ∨」。
+    prevLabel.isHidden = page <= 0
+    moreLabel.isHidden = page + 1 >= pageCount
 
     root.layoutSubtreeIfNeeded()
     let fit = root.fittingSize
@@ -187,7 +201,7 @@ final class CandidateUI {
     let maxPanelWidth = (NSScreen.main?.visibleFrame.width ?? 1440) * 0.7
     let width = max(160, min(maxPanelWidth, fit.width))
     let height = max(36, fit.height)
-    IMELog.write(String(
+    IMELog.debug(String(
       format: "show preedit=%@ n=%d fitW=%.0f maxW=%.0f -> w=%.0f h=%.0f",
       preedit, n, fit.width, maxPanelWidth, width, height))
     panel.setContentSize(NSSize(width: width, height: height))
@@ -200,7 +214,8 @@ final class CandidateUI {
     panel.candRects = (0..<n).map { i in
       candLabels[i].convert(candLabels[i].bounds, to: contentView)
     }
-    panel.moreRect = moreLabel.convert(moreLabel.bounds, to: contentView)
+    panel.moreRect = moreLabel.isHidden ? .zero : moreLabel.convert(moreLabel.bounds, to: contentView)
+    panel.prevRect = prevLabel.isHidden ? .zero : prevLabel.convert(prevLabel.bounds, to: contentView)
     panel.clearMouseTransient()
 
     placeBelowMarkedText(
@@ -230,21 +245,26 @@ final class CandidateUI {
         ? Self.RETRY_MOVE_THRESHOLD_TYPING_PT
         : Self.RETRY_MOVE_THRESHOLD_IDLE_PT
       if moved > threshold {
-        NSLog("DeskCapIME retry REPLACE origin=(%.1f,%.1f) -> (%.1f,%.1f) moved=%.1fpt",
-              originAtShow.x, originAtShow.y, newOrigin.x, newOrigin.y, moved)
+        IMELog.debug(String(
+          format: "retry REPLACE origin=(%.1f,%.1f) -> (%.1f,%.1f) moved=%.1fpt",
+          originAtShow.x, originAtShow.y, newOrigin.x, newOrigin.y, moved))
         self.panel.setFrameOrigin(newOrigin)
       } else {
-        NSLog("DeskCapIME retry SKIP   origin=(%.1f,%.1f) -> (%.1f,%.1f) moved=%.1fpt (< %.0fpt)",
-              originAtShow.x, originAtShow.y, newOrigin.x, newOrigin.y, moved, threshold)
+        IMELog.debug(String(
+          format: "retry SKIP   origin=(%.1f,%.1f) -> (%.1f,%.1f) moved=%.1fpt (< %.0fpt)",
+          originAtShow.x, originAtShow.y, newOrigin.x, newOrigin.y, moved, threshold))
       }
     }
     deferredWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(30), execute: work)
   }
 
+  private var rememberedPanelHeight: CGFloat = 0
+
   func hide() {
     deferredWork?.cancel()
     deferredWork = nil
+    rememberedPanelHeight = 0
     panel.orderOut(nil)
     panel.setFrameOrigin(Self.offscreen)
     panel.clearMouseState()
@@ -260,13 +280,14 @@ final class CandidateUI {
     let numFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     let textFont = NSFont.systemFont(ofSize: 16, weight: .regular)
     let glossFont = NSFont.systemFont(ofSize: 11, weight: .regular)
+    // 1.0.3 — 选中背景交给 label 的圆角 layer（drawsBackground + cornerRadius），
+    // 这里只给文字配色，不再叠字符级 .backgroundColor（避免直角底色与圆角层双背景）。
     if selected {
       s.append(NSAttributedString(
         string: " \(num) \(text) ",
         attributes: [
           .font: textFont,
           .foregroundColor: NSColor.white,
-          .backgroundColor: NSColor.controlAccentColor,
         ]
       ))
     } else {
@@ -278,25 +299,16 @@ final class CandidateUI {
       ]))
     }
     if let gloss, !gloss.isEmpty {
-      // 0.6.48 修 — 选中项的译词必须跟正文同处强调色胶囊内。
-      // 旧实现把 gloss 挂在 \n 之后却不给 backgroundColor，于是译义是「蓝底之外
-      // 的白字」：白字落在 popover 的浅色背景上，对比度约 1.3:1，远低于 WCAG AA
-      // 的 4.5:1，实际几乎读不出来（ macOS 27 系统拼音的选中译词是整块高亮）。
-      // 这里给 gloss 单独补背景 + 前后各留 1 空格，让胶囊形状完整包住两行。
+      // 译词与候选词同行（单行 chip），选中时白字与正文同在圆角强调色胶囊内。
       let glossAttrs: [NSAttributedString.Key: Any] = selected
         ? [
             .font: glossFont,
             .foregroundColor: NSColor.white.withAlphaComponent(0.92),
-            .backgroundColor: NSColor.controlAccentColor,
           ]
         : [
             .font: glossFont,
             .foregroundColor: NSColor.secondaryLabelColor,
           ]
-      // 0.6.70 — 译词与候选词**同行**（原来是 \n 换行 → 两行 chip）。
-      // 两行 chip 会让面板高 72pt，而候选词在面板**顶部**，于是「面板顶贴住
-      // 文字底」时候选词实际离文字还有约 22pt（用户反馈的「一个文字高度留白」）。
-      // 改成单行后面板高约 26pt，候选词即可紧贴文字，与原生拼音一致。
       s.append(NSAttributedString(string: "  \(gloss) ", attributes: glossAttrs))
     }
     return s
@@ -366,7 +378,7 @@ private func placeBelowMarkedText(
   // 记进日志 —— 以后任何位置问题都能一眼看出 host 到底返回了什么。
   let caretProbe = NSRange(location: charIndex, length: 0)
   let caretRect = client.firstRect(forCharacterRange: caretProbe, actualRange: &actual)
-  IMELog.write(String(
+  IMELog.debug(String(
     format: "probe caret idx=%d raw=(%.1f,%.1f %.1fx%.1f)",
     charIndex, caretRect.origin.x, caretRect.origin.y,
     caretRect.width, caretRect.height))
@@ -374,7 +386,7 @@ private func placeBelowMarkedText(
     firstRectFailStreak = 0
     lastGoodRect = screenRect
     applyRect(screenRect, width: width, height: height)
-    IMELog.write(String(
+    IMELog.debug(String(
       format: "place[caret] rect=(%.0f,%.0f w=%.0f) -> panel=(%.0f,%.0f)",
       screenRect.origin.x, screenRect.origin.y, screenRect.width,
       panel.frame.origin.x, panel.frame.origin.y))
@@ -385,7 +397,7 @@ private func placeBelowMarkedText(
   let markedStart = max(0, charIndex - utf16)
   let markedRange = NSRange(location: markedStart, length: utf16)
   let markedRect = client.firstRect(forCharacterRange: markedRange, actualRange: &actual)
-  IMELog.write(String(
+  IMELog.debug(String(
     format: "probe marked range=(%d,%d) raw=(%.1f,%.1f %.1fx%.1f)",
     markedStart, utf16, markedRect.origin.x, markedRect.origin.y,
     markedRect.width, markedRect.height))
@@ -393,7 +405,7 @@ private func placeBelowMarkedText(
     firstRectFailStreak = 0
     lastGoodRect = screenRect
     applyRect(screenRect, width: width, height: height)
-    IMELog.write(String(
+    IMELog.debug(String(
       format: "place[marked] rect=(%.0f,%.0f w=%.0f) -> panel=(%.0f,%.0f)",
       screenRect.origin.x, screenRect.origin.y, screenRect.width,
       panel.frame.origin.x, panel.frame.origin.y))
@@ -411,14 +423,14 @@ private func placeBelowMarkedText(
   for probeIndex in [0, charIndex] {
     var lineRect = NSRect.zero
     client.attributes(forCharacterIndex: probeIndex, lineHeightRectangle: &lineRect)
-    IMELog.write(String(
+    IMELog.debug(String(
       format: "probe attrs idx=%d raw=(%.1f,%.1f %.1fx%.1f)",
       probeIndex, lineRect.origin.x, lineRect.origin.y,
       lineRect.width, lineRect.height))
     if let screenRect = makeScreenRect(lineRect, from: client, allowZeroWidth: true) {
       lastGoodRect = screenRect
       applyRect(screenRect, width: width, height: height)
-      IMELog.write(String(
+      IMELog.debug(String(
         format: "place[attrs idx=%d] rect=(%.0f,%.0f w=%.0f) -> panel=(%.0f,%.0f)",
         probeIndex, screenRect.origin.x, screenRect.origin.y, screenRect.width,
         panel.frame.origin.x, panel.frame.origin.y))
@@ -435,7 +447,7 @@ private func placeBelowMarkedText(
     if let screenRect = makeScreenRect(r, from: client) {
       lastGoodRect = screenRect
       applyRect(screenRect, width: width, height: height)
-      IMELog.write(String(
+      IMELog.debug(String(
         format: "place[firstRect %d,%d] rect=(%.0f,%.0f) -> panel=(%.0f,%.0f)",
         rng.location, rng.length, screenRect.origin.x, screenRect.origin.y,
         panel.frame.origin.x, panel.frame.origin.y))
@@ -443,7 +455,7 @@ private func placeBelowMarkedText(
     }
   }
 
-  IMELog.write("place[FALLBACK] no rect from marked/attrs — using mouse anchor")
+  IMELog.debug("place[FALLBACK] no rect from marked/attrs — using mouse anchor")
 
   // 3. lastGoodRect — sticky across frames but only on the same screen as the
   //    current caret/mouse. A stale rect from a previous window would otherwise
@@ -542,36 +554,35 @@ private func screenForRect(_ rect: NSRect) -> NSScreen? {
     guard let screen = screenForRect(rect) else { return }
     let vis = screen.visibleFrame
 
-    // 0.6.70 — 候选词行**紧贴**文字（原生拼音手感）。
-    //
-    // 之前（0.6.66）把「面板**底部**」贴住 rect.minY，看着像收紧了，实际反了：
-    // 面板总高 72pt（候选行 36 + 译词行 36），而**候选词那一行在面板顶部**，
-    // 于是候选词实际落在 rect.minY 下方约 66pt 处 —— 正好是「一个文字高度」的
-    // 空隙（截图确认）。
-    //
-    // 现在改为：把**面板顶部**放到文字底部下方 textGap，候选词行自然紧贴文字，
-    // 译词行随之下移。textGap 取 2pt，与原生拼音一致（略小于行框底到字形
-    // 视觉底的 descender 距离）。做成常量便于肉眼校准。
-    // 屏幕坐标 y 向上为正：文字底 = rect.minY，面板要落在文字**下方**
-    // → 面板顶 = rect.minY - textGap。
+    // 1.0.3 — 修正顶部/底部翻转几何（1.0.2 时 `setFrameTopLeftPoint` 的 y 被误当「底边」用）：
+    // `setFrameTopLeftPoint(p)` 的 p.y 是**面板顶边**，屏幕坐标 y 向上：
+    //   - 放文字下方：面板顶 = 文字底 - gap，面板占 [top - height, top]；
+    //   - 放文字上方：面板底 = 文字顶 + gap → 面板顶 = 文字顶 + gap + height，
+    //     旧代码把面板顶放在 `rect.maxY + textGap`，结果面板整片压在文字上。
+    // 另借鉴 MSIME `flipDecisionHeight`：用本次会话的最大面板高度判断下方是否放得下，
+    // 避免翻到新一页变矮后又从上方跳回下方。
     let textGap: CGFloat = 0
-    var origin = NSPoint(x: rect.minX, y: rect.minY - textGap)
-    // Flip above the caret if below would push the panel off the bottom of the
-    // visible frame.
-    if origin.y < vis.minY + 8 {
-      // 下方放不下 → 翻到上方，候选词行贴住行框顶。
-      origin.y = rect.maxY + textGap
+    rememberedPanelHeight = max(rememberedPanelHeight, height)
+    let flipH = rememberedPanelHeight
+
+    let belowTop = rect.minY - textGap
+    let bottomBound = vis.minY + height + 8
+    let topBound = max(bottomBound, vis.maxY - 8)
+
+    var originY: CGFloat
+    if belowTop - flipH >= vis.minY + 8 {
+      originY = belowTop
+    } else if rect.maxY + textGap + height <= vis.maxY - 8 {
+      originY = rect.maxY + textGap + height
+    } else {
+      originY = belowTop
     }
-    // If above also doesn't fit (caret near the top of the screen), clamp back below
-    // and accept the bottom-edge overflow rather than hiding the pill.
-    if origin.y + height > vis.maxY {
-      origin.y = max(vis.minY + 8, vis.maxY - height - 8)
-    }
+    originY = min(max(originY, bottomBound), topBound)
 
     // Horizontal clamp so the panel stays within the screen's visible area.
-    origin.x = min(max(origin.x, vis.minX + 8),
-                   max(vis.minX + 8, vis.maxX - width - 8))
-    panel.setFrameTopLeftPoint(origin)
+    let originX = min(max(rect.minX, vis.minX + 8),
+                      max(vis.minX + 8, vis.maxX - width - 8))
+    panel.setFrameTopLeftPoint(NSPoint(x: originX, y: originY))
   }
 
   /// Pick the character index to anchor the candidate pill under:
@@ -604,8 +615,8 @@ private func screenForRect(_ rect: NSRect) -> NSScreen? {
       panel.setFrameOrigin(Self.offscreen)
       return
     }
-    NSLog("DeskCapIME mouse-anchor screen=%@ mouse=(%.1f,%.1f)",
-          screen.localizedName, mp.x, mp.y)
+    IMELog.debug(String(
+      format: "mouse-anchor screen=%@ mouse=(%.1f,%.1f)", screen.localizedName, mp.x, mp.y))
     // y = mp.y + 18 → applyRect computes panel top-left at rect.minY - height,
     // so the panel lands 18 pt above the cursor. Horizontal + vertical clamping
     // (including the above-cursor flip when near the top edge) is applyRect's job.
@@ -657,6 +668,10 @@ final class FrequencyTracker {
 
   private let lock = NSLock()
   private var counts: [String: Int] = [:]
+  /// 1.0.3 — 脏标记：只有 `record` 真的改过计数才写盘。
+  /// 旧实现 `hide()`（每次上屏/切输入法都触发）无条件 `flush()` → 每次 hide 全量原子重写
+  /// `deskcap_freq.json`（~50 KB），用户一天上屏上千次就重写上千次，典型的反复擦盘。
+  private var dirty = false
 
   // LRU cap. Eviction runs when the dict doubles the cap (hysteresis avoids
   // thrashing), then trims back to `maxEntries`. A 10 K-entry dict of short Chinese
@@ -696,6 +711,11 @@ final class FrequencyTracker {
   /// Call from `CandidateUI.hide()` so app/IME switches never lose typed habits.
   func flush() {
     lock.lock()
+    guard dirty else {
+      lock.unlock()
+      return
+    }
+    dirty = false
     saveScheduled = false
     let snapshot = counts
     lock.unlock()
@@ -710,6 +730,7 @@ final class FrequencyTracker {
     guard !candidate.isEmpty else { return }
     lock.lock()
     counts[candidate, default: 0] += 1
+    dirty = true
     // Hysteresis LRU eviction: only run when we hit double the cap, then trim back
     // to `maxEntries`. Sorting N entries by count is O(N log N); for N ≤ 20 K this
     // is sub-millisecond.
@@ -771,8 +792,9 @@ final class FrequencyTracker {
 /// index when the user picks (digit d → look up displayed[d-1]'s rime index).
 func rank(_ candidates: [String], syllables: Int = 0) -> [String] {
   guard !candidates.isEmpty else { return candidates }
+  // 1.0.3 — 热路径不再整表拷贝（最多 10 000 项字典/键）；只查当前候选的几个计数。
   lock.lock()
-  let snapshot = counts
+  let countsByCandidate: [Int] = candidates.map { counts[$0] ?? 0 }
   lock.unlock()
   let hasPhrase = candidates.contains { $0.unicodeScalars.count > 1 }
   // phrase 分级基数：字数越接近音节数越高。
@@ -789,8 +811,8 @@ func rank(_ candidates: [String], syllables: Int = 0) -> [String] {
     let rChars = rhs.element.count
     let lIsPhrase = lhs.element.unicodeScalars.count > 1
     let rIsPhrase = rhs.element.unicodeScalars.count > 1
-    let lc = snapshot[lhs.element] ?? 0
-    let rc = snapshot[rhs.element] ?? 0
+    let lc = countsByCandidate[lhs.offset]
+    let rc = countsByCandidate[rhs.offset]
     // 1. When there's at least one phrase candidate, phrases always precede
     //    single chars — the user typed 2+ pinyin syllables; they want a word.
     if hasPhrase, lIsPhrase != rIsPhrase { return lIsPhrase }
@@ -826,6 +848,7 @@ final class CandidatePanel: NSPanel {
   weak var ui: CandidateUI?
   /// Cached hit-test rects in `contentView` coordinates. Refreshed each `show()`.
   var candRects: [NSRect] = []
+  var prevRect: NSRect = .zero
   var moreRect: NSRect = .zero
 
   /// Sticky mouse-down state — used to require mouse-up over the SAME candidate before
@@ -845,13 +868,15 @@ final class CandidatePanel: NSPanel {
   func clearMouseState() {
     clearMouseTransient()
     candRects = []
+    prevRect = .zero
     moreRect = .zero
   }
 
-  /// Hit-test a panel-contentView-space point. Returns either a displayed candidate
-  /// index or a paging hit (`moreRect` is the trailing "∨" — click = page down,
-  /// matching macOS 系统拼音 / 同类实现的 "∨" semantics).
+  /// Hit-test a panel-contentView-space point. `prevRect`（‹）= 上一页，`moreRect`（∨）= 下一页。
   private func hitTest(point p: NSPoint) -> (cand: Int?, pageUp: Bool?) {
+    if prevRect != .zero, prevRect.contains(p) {
+      return (nil, true)
+    }
     if moreRect != .zero, moreRect.contains(p) {
       return (nil, false)
     }

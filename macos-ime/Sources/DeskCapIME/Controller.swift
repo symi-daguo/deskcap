@@ -263,7 +263,7 @@ public class DeskCapIMEController: IMKInputController, CandidateRouter {
       DeskCapBridge.postCommit(text: latin)
     }
     mark(preedit: "", client: sender)
-    NSLog("DeskCapIME: committed open preedit as latin len=%d", latin.count)
+    IMELog.debug(String(format: "committed open preedit as latin len=%d", latin.count))
   }
 
   /// Shift+大写字母路径：先把任何未完成拼音作为英文上屏，再插入该大写字母。

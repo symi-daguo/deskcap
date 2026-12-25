@@ -5,8 +5,11 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 项目**分发并使用**下列第三方开源组件；每个组件按其自身许可条款使用，
 本项目不对其重新授权。其中 Rime 数据与派生方案 YAML 为 **LGPL-3.0**（见 §2）。
 
-> 更新日期：2026-12-16 · 适用版本：DeskCap **1.0.3** / DeskCapIME **1.0.1**
-> 许可全文见仓库 `licenses/` 目录。
+> 更新日期：2026-12-25 · 适用版本：DeskCap **1.0.5** / DeskCapIME **1.0.3**
+> 许可全文见仓库 `licenses/` 目录；安装包内随附于 **`Contents/Resources/licenses/`**（另附 `LICENSE` 与本文件）。
+>
+> **随包许可合规（1.0.5 补齐）**：LGPL-3.0（GPL-3.0 引用文本）、Unicode License v3、BSD-3-Clause、Apache-2.0
+> 均随二进制包分发全文与版权声明，满足再分发条款。
 
 ## 1. 输入法运行时（macOS）
 
@@ -16,8 +19,10 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 | [OpenCC](https://github.com/BYVoid/OpenCC) | 1.4.2 | **Apache-2.0** | 简繁转换（`libopencc.1.4.dylib`） | 否 |
 | [LevelDB](https://github.com/google/leveldb) | 1.x | **BSD 3-Clause** | librime 用户词典存储（`libleveldb.1.dylib`） | 否 |
 
-三者均以**未修改的动态库**形式随 app 分发，许可文本见
-`licenses/Apache-2.0.txt`；BSD 3-Clause 条款随对应上游仓库分发。
+三者均以**未修改的动态库**形式随 app 分发：librime 与 LevelDB 的 **BSD-3-Clause** 全文见
+`licenses/BSD-3-Clause.txt`（随包 `Contents/Resources/licenses/BSD-3-Clause.txt`），OpenCC 的
+Apache-2.0 全文见 `licenses/Apache-2.0.txt`。当前打包版本：librime 1.17.0（Homebrew，上游最新 1.19.0）、
+OpenCC 1.4.2、LevelDB 1.23。
 
 ## 2. Rime 方案与数据（LGPL-3.0，重要）
 
@@ -49,24 +54,24 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 
 ### 不属于 LGPL 的自有文件
 
-- `deskcap_hot.dict.yaml`（热词）、`key_bindings.yaml`、`default.yaml`、
-  `glossary.en.tsv`（候选译词表）、`_schema_version`：DeskCap 自建，
-  版权归本项目。`glossary.en.tsv` 为自撰释义，**不含任何第三方词库数据**。
+- `deskcap_hot.dict.yaml`（热词）、`key_bindings.yaml`、`default.yaml`、`_schema_version`：DeskCap 自建，
+  版权归本项目（MIT）。
+- `glossary.en.tsv` 为**混合来源**（自建释义优先 + Unicode Unihan 补充，见下节 §2b），不再表述为「不含第三方数据」。
 
 ## 2b. 候选英文释义数据（Unicode License v3）
 
-`macos-ime/rime-data/glossary.en.tsv` 的单字释义有 14240 条来自
-[Unicode Unihan Database](https://www.unicode.org/charts/unihan.html) 的
-`kDefinition` 字段（`Unihan_Readings.txt`）。
+`macos-ime/rime-data/glossary.en.tsv` 共 **14,952 条数据**（单字 14,681 条 + 词组 271 条），
+其中单字部分由自建 442 条（人工校订优先）与 [Unicode Unihan Database](https://www.unicode.org/charts/unihan.html)
+`kDefinition` 字段（`Unihan_Readings.txt`）补充组成。
 
 | 项 | 说明 |
 |---|---|
-| 许可 | **Unicode License v3**（宽松，允许商业使用与再分发，需保留版权声明） |
+| 许可 | **Unicode License v3**（全文见 `licenses/UNICODE-LICENSE.txt`，随包 `Contents/Resources/licenses/`） |
 | 版权 | © Unicode, Inc. |
 | 使用方式 | 摘取 `kDefinition` → 清洗成候选框单行释义（去括号注释、跳过姓氏/异体字、最多两义、≤44 字符） |
 | 修改 | **是**（清洗与截断，见 `macos-ime/scripts/gen-glossary.py --unihan`） |
 | 覆盖范围 | 仅 `essay.txt` 中 **rime 能打出**的 20746 个单字，未全量收录 |
-| 自建部分 | 441 条人工校订单字 + 271 条自撰词组 **优先**，不被覆盖 |
+| 自建部分 | 442 条人工校订单字（`gen-glossary.py --check` 实测输出）+ 271 条词组 **优先**，不被覆盖 |
 
 **明确未使用**：
 - ECDICT（MIT）—— 是**英→中**词典，方向与本需求相反
@@ -81,12 +86,18 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 | [Tauri](https://github.com/tauri-apps/tauri) | 2.13.1 | MIT / Apache-2.0（双许可） | 应用外壳、打包 |
 | [React](https://github.com/facebook/react) | 19.3.1 | MIT | 工作台 UI |
 | [react-day-picker](https://github.com/gpbl/react-day-picker) | 10.0.3 | MIT | 日期选择面板 |
-| [vis-timeline](https://github.com/visjs/vis-timeline) | 8.6.0 | MIT / Apache-2.0 | 24h 时间轴 |
+| [vis-timeline](https://github.com/visjs/vis-timeline) | 8.8.0 | MIT / Apache-2.0 | 24h 时间轴 |
+| [TypeScript](https://www.typescriptlang.org/) | 7.1.2 | Apache-2.0 | 前端类型检查 |
+| [Vite](https://vite.dev/) | 8.4.6 | MIT | 前端构建 |
 | [date-fns](https://github.com/date-fns/date-fns) | 4.4.0 | MIT | 时间处理 |
 | Rust crates | 见 `src-tauri/Cargo.lock` | 见各 crate `license` 字段 | 采集/存储/HTTP |
 
 `cargo metadata` 全量核查结果：**Rust 依赖中无 GPL / AGPL 组件**
-（2026-10-20 核查）。
+（2026-10-20 初核；2026-12-25 依赖升级后 `Cargo.toml` 仅 MIT / Apache-2.0 / BSD 许可包，无 GPL/AGPL）。
+
+核心 Rust crates 版本（`Cargo.lock` 实测，2026-12-25）：tauri 2.13.1 · tauri-build 2.8.1 · axum 0.8.9 ·
+tokio 1.55.0 · xcap 0.11.0 · parking_lot 0.13.0 · dirs 7.0.0 · uiautomation 0.26.0 · arboard 3.7.0 ·
+uuid 1.30.0 · thiserror 2.0.24 · serde 1.0.230 · serde_json 1.0.157 · chrono 0.4.46。
 
 ## 4. 明确未使用的组件
 

@@ -982,7 +982,7 @@ export default function App() {
                   <h2>存储</h2>
                   <div className="row2">
                     <label className="field">
-                      截图秒（0=关）
+                      截图秒（0=关，开启最小 60）
                       <input
                         type="number"
                         min={0}
@@ -1127,8 +1127,8 @@ export default function App() {
               <section className="block">
                 <h2>输入法 · 候选译词</h2>
                 <p className="tiny muted">
-                  在候选词下方显示英文释义，边打字边学英语。数据为内置词表
-                  （240 单字 + 166 词组），用户目录词表优先，纯本地不联网。
+                  在候选词后同行显示英文释义，边打字边学英语。词表为本地文件
+                  （用户目录词表优先），纯本地不联网。
                 </p>
                 <div className="row" style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <label htmlFor="glossary-lang">译词语言</label>
@@ -1141,7 +1141,7 @@ export default function App() {
                       invoke("set_ime_glossary_language", { lang })
                         .then(() =>
                           setGlossaryMsg(
-                            lang === "off" ? "已关闭译词，下次出候选生效" : `已设为 ${lang}，下次出候选生效`
+                            lang === "off" ? "已关闭译词，几秒内生效" : `已设为 ${lang}，几秒内生效（需切到 DeskCap拼音）`
                           )
                         )
                         .catch((err) => setGlossaryMsg(`设置失败：${String(err)}`));

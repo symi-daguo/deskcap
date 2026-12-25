@@ -1,7 +1,7 @@
 {
   "name": "deskcap",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,15 +19,15 @@
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
     "vis-data": "^8.0.6",
-    "vis-timeline": "^8.6.0"
+    "vis-timeline": "^8.8.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "~7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   },
   "license": "MIT",
   "description": "DeskCap — 本机键鼠/打字采集与智能体知识沉淀工具（含 macOS 拼音输入法）",

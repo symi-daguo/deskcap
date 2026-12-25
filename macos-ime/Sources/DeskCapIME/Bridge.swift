@@ -92,15 +92,19 @@ enum DeskCapBridge {
   private static let maxAttempts = 3
 
   private static func send(text: String, app: String?) {
-    let tokenPath = NSHomeDirectory() + "/Library/Application Support/DeskCap/agent.token"
-    guard let token = try? String(contentsOfFile: tokenPath, encoding: .utf8)
-      .trimmingCharacters(in: .whitespacesAndNewlines),
-      !token.isEmpty
-    else {
-      NSLog("DeskCapIME: missing agent.token")
-      return
+    // 1.0.3 — 读 agent.token 放到后台队列：旧实现在输入法主线程同步读文件，
+    // Enter / deactivate / 2.2s 定时 flush 都会触发一次磁盘读。
+    ioQueue.async {
+      let tokenPath = NSHomeDirectory() + "/Library/Application Support/DeskCap/agent.token"
+      guard let token = try? String(contentsOfFile: tokenPath, encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+        !token.isEmpty
+      else {
+        NSLog("DeskCapIME: missing agent.token")
+        return
+      }
+      post(text: text, app: app, token: token, attempt: 1)
     }
-    post(text: text, app: app, token: token, attempt: 1)
   }
 
   private static func post(text: String, app: String?, token: String, attempt: Int) {

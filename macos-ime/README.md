@@ -2,10 +2,23 @@
 
 Captures **committed text** (`insertText`) → `POST /ime/commit` to DeskCap.
 
-## Current (1.0.2)
+## Current (1.0.3)
+
+> **1.0.3（2026-12-25，随 DeskCap 1.0.5）**：
+> - **词频学习不反复擦盘**：`FrequencyTracker` 加脏标记 —— 旧实现每次 `hide()`（每次上屏）无条件原子重写
+>   `deskcap_freq.json`（~50 KB）；现在只有 `record()` 改过计数才写盘，无变化 0 写盘
+> - **候选热路径性能**：`rank()` 只查当前 5 个候选的计数（旧实现每键整表复制最多 10,000 项字典）；
+>   `Bridge.send` 读 `agent.token` 移到后台队列（不再在主线程读盘）
+> - **日志降噪与零全文重写**：定位/翻页/候选刷新日志走 `IMELog.debug`（默认关，`IMEDebugLog=true` 开启，主线程零字符串拼接）；
+>   超 512 KB 改 O(1) rename 为 `ime.log.1`（旧实现每 256 KB 整文件重写）；时间戳加 `MM-dd` 日期前缀；目录 0700 / 文件 0600
+> - **候选 UI（对标 Squirrel / MSIME 独立实现）**：选中项改 label 圆角胶囊（去字符级荧光笔底色）；支持点 `‹` 上一页 / `∨` 下一页
+>   （修「最后一页仍显示 ∨」）；修正屏幕底部翻转几何（`setFrameTopLeftPoint` 的 y 是面板顶，旧翻转把面板压在文字上），
+>   并用会话最大面板高度防翻页上下跳动
+> - **译词开关真生效**：修复 `Glossary.cachedLanguage` 永久缓存导致设置页切换译词语言不生效的问题（改 2s TTL，几秒内生效）
+> - **合规与版本**：`distribution_version` 跟随 bundle 版本（不再写死 "0.6"）；安装包 `Contents/Resources/` 随附 LICENSE / THIRD-PARTY-NOTICES / licenses
 
 > **1.0.2（2026-12-18，随 DeskCap 1.0.4）**：版本号与 `Info.plist`（1.0.2 / build 3）对齐发布；
-> 输入法代码无行为改动。配套的 DeskCap 侧修复：`ime_keepalive` 改 `defaults read` 快路径
+> 输入法当时无行为改动（注：1.0.3 起已更新实现）。配套的 DeskCap 侧修复：`ime_keepalive` 改 `defaults read` 快路径
 > （列表已在时不再每 90s 起 python3）、OCR 临时截图 `0600`、`wechat-recover` 线程 panic 兜底。
 
 > **1.0.1（2026-12-16）性能修复**：

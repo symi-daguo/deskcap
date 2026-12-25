@@ -1,6 +1,6 @@
 # DeskCap — local office capture knowledge (read-only)
 
-**Product version: 1.0.22**（Mac IME **0.6.55**；本机 macOS **27**）。macOS 正式版；Windows 安装包可测（需 WebView2）；Linux 代码已适配、安装包未发。
+**Product version: 1.0.5**（Mac IME **1.0.3**；本机 macOS **27**）。macOS / Windows 正式版（Windows 仅采集、需 WebView2）；Linux 暂不适配（未验证、不提供安装包）。
 
 This Skill text is **built into the DeskCap Agent tab** (collapsed by default — expand to copy).  
 Customers do not need a separate `SKILL.md` file.
@@ -272,10 +272,10 @@ UI：所选日 + HH:MM–HH:MM（或全天）→ `exports/`。无导入。
 
 ## Platform
 
-macOS **1.0.22** 正式版。Windows x64 NSIS 可测（同版本；托盘在任务栏右下角；需 WebView2）。Linux 代码已适配、安装包未发。
-macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Win/Linux 界面不展示。
+macOS **1.0.5** 与 Windows x64 NSIS **1.0.5** 均为正式版（Windows 仅采集；托盘在任务栏右下角；需 WebView2）。Linux 暂不适配（未验证、CI 不构建、不提供安装包）。
+macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Windows 界面不展示。
 
-安装包（可见目录）：`releases/DeskCap_1.0.11_x64-setup.exe`（构建后跑 `scripts/copy-win-release.sh`）。
+安装包：由 GitHub Actions 统一构建 —— 从 Releases（打 tag 自动发布）或对应 Actions run 的 Artifacts 下载；仓库**不存**安装包二进制。
 
 ### 图标（多端）
 
@@ -288,7 +288,7 @@ macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Win/Linux 界面
 | 场景 | 预期 |
 |------|------|
 | 微信 / 企微（Mac + Win） | 系统拼音下常见为**拼音拉丁**；OS 钩子看不到上屏汉字 → Agent **可试译但非 100%** |
-| Mac + **DeskCap拼音**（IME 0.6.47） | `insertText` → `/ime/commit`；候选跟插入点；可选候选译词（默认关）；激活时不双记 EventTap 拼音 |
+| Mac + **DeskCap拼音**（IME 1.0.3） | `insertText` → `/ime/commit`；候选跟插入点；可选候选译词（默认关）；激活时不双记 EventTap 拼音 |
 | Win 其它 Win32 应用 | 英文：VK；中文：UIA **仅 LCP 增量**（与 Mac 分段一致） |
 | Win 某些 Electron 编辑器 / Chrome / 某些 Electron 编辑器 / WebView2 | **不承诺**与 Mac 同级。Win 验收勿以 某些 Electron 编辑器 为门禁（见 `docs/windows-capture.md`） |
 | Mac 任意应用（含 某些 Electron 编辑器） | EventTap 全局可用 + AX；汉字精准靠 DeskCap拼音 |

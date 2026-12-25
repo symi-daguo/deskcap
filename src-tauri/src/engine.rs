@@ -407,7 +407,9 @@ impl CaptureEngine {
         #[cfg(target_os = "macos")]
         let pre_upgrade = {
             let name = self.current_app_name().unwrap_or_default();
-            if crate::ime::is_chat_app_name(&name) {
+            // 1.0.5 — 只有本机还有未落盘的拼音/文本时才做汉字恢复；
+            // 之前每次鼠标点击都调（哪怕没打过一个字），白白付 150ms 等待 + 后台 AX/OCR。
+            if crate::ime::is_chat_app_name(&name) && self.has_open_input() {
                 crate::wechat_mac::recover_chinese_before_send()
             } else {
                 None
@@ -579,7 +581,7 @@ impl CaptureEngine {
                 .current_app_name()
                 .map(|n| crate::ime::is_chat_app_name(&n))
                 .unwrap_or(false);
-            if is_enter && chat {
+            if is_enter && chat && self.has_open_input() {
                 // OCR/AX while composer still shows 汉字 — before Enter clears it.
                 crate::wechat_mac::recover_chinese_before_send()
             } else {
@@ -609,6 +611,14 @@ impl CaptureEngine {
         }
     }
 
+    /// 输入法/聊天恢复前判断缓冲区里是否还有内容（不嵌套持锁，避免锁序死锁）。
+    fn has_open_input(&self) -> bool {
+        if !self.ime_staging.lock().trim().is_empty() {
+            return true;
+        }
+        !self.typing.lock().text_ref().trim().is_empty()
+    }
+
     /// Chat apps (WeChat…): upgrade pinyin buffer to on-screen 汉字 without changing IME.
     /// Returns capture tag when upgraded.
     fn upgrade_chat_typing_from_ax(
@@ -634,7 +644,15 @@ impl CaptureEngine {
             if !looks_pinyin {
                 return None;
             }
-            if let Some((text, tag)) = crate::wechat_mac::recover_chinese_on_send() {
+            // 1.0.5 根因修复 —— 这里此前调 `recover_chinese_on_send()`：它在**当前调用线程**
+            // （多数情况就是 `input_worker`）上同步跑 snapshot AX + deep AX + sleep(80ms) +
+            // 第二次 deep AX + OCR 子进程 `.output()`（不可取消、无上限）。1.0.3 只给
+            // `recover_chinese_before_send` 加了 150ms 后台有界等待，漏了这条 emit 兜底路径，
+            // 导致 `lag input_worker` 仍频繁破秒（p99 > 6s、max > 20s）。
+            // 现在统一走同一个「后台常驻线程 + 150ms 有界等待 + 熔断 + catch_unwind」入口，
+            // 旧的无界 `recover_chinese_on_send` 已删除。本函数多数在非 input_worker 的
+            // flush/poller 线程调用，即使上界 150ms 也不会卡住任何实时输入路径。
+            if let Some((text, tag)) = crate::wechat_mac::recover_chinese_before_send() {
                 seg.text = text;
                 return Some(tag);
             }

@@ -74,6 +74,16 @@ cp "$ROOT/Resources/app_logo.tiff" "$OUT/Contents/Resources/app_logo.tiff"
 for s in 16 18 32 64 128; do
   cp "$ROOT/Resources/app_logo_${s}.png" "$OUT/Contents/Resources/app_logo_${s}.png"
 done
+# 1.0.3 — LGPL-3.0 / Unicode v3 / BSD-3-Clause 要求随二进制分发许可证全文与版权声明：
+# 把仓库许可证文本与第三方声明打进 Contents/Resources（CI 的 DeskCapIME.zip 同样带上）。
+REPO_ROOT="$(cd "$ROOT/.." && pwd)"
+if [ -d "$REPO_ROOT/licenses" ]; then
+  mkdir -p "$OUT/Contents/Resources/licenses"
+  cp "$REPO_ROOT/licenses/"*.txt "$OUT/Contents/Resources/licenses/"
+fi
+for f in LICENSE THIRD-PARTY-NOTICES.md; do
+  [ -f "$REPO_ROOT/$f" ] && cp "$REPO_ROOT/$f" "$OUT/Contents/Resources/$f" || true
+done
 printf 'APPL????' > "$OUT/Contents/PkgInfo"
 
 mkdir -p "$OUT/Contents/Resources/zh-Hans.lproj" "$OUT/Contents/Resources/en.lproj"

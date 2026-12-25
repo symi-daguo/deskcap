@@ -1,4 +1,4 @@
-# Mac 运维与合规（DeskCap 1.0.4 + DeskCapIME 1.0.2）
+# Mac 运维与合规（DeskCap 1.0.5 + DeskCapIME 1.0.3）
 
 目标 OS：**macOS 13+**；本机 **macOS 27** 已验证。
 
@@ -20,8 +20,8 @@
 
 | 组件 | 版本 | 状态 |
 |------|------|------|
-| DeskCap.app | **1.0.4** | 菜单栏「**亖**」；全屏列表按高度填满再翻页 |
-| DeskCapIME | **1.0.2** | **1.0.2**：随 DeskCap 1.0.4 发布（代码无音效/内存回归；`Info.plist` 1.0.2 build 3）。**1.0.1**：`IMELog.write` 异步串行队列 + 候选框定位自适应（连续 3 次 `firstRect` 失败改走 `attributes(0)`）。**1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
+| DeskCap.app | **1.0.5** | 菜单栏「**亖**」；1.0.5 修复输入延迟无界兜底、日志节流与 0700/0600 权限、随包许可全文 |
+| DeskCapIME | **1.0.3** | **1.0.3**（build 4）：词频脏写、rank 不整表复制、主线程不读 token、debug 日志默认关+rename 轮转、圆角选中+双向翻页+翻转几何修正、译词语言 2s TTL 生效、随包许可全文。**1.0.2**：随 DeskCap 1.0.4 发布。**1.0.1**：`IMELog.write` 异步串行队列 + 候选框定位自适应（连续 3 次 `firstRect` 失败改走 `attributes(0)`）。**1.0.0**：候选框贴字跟随 + 1.5 万条译词 + AX 预算 |（3s 请求超时 / 6s 资源超时）+ 失败重试 2 次（4xx 不重试）——修 DeskCap 重启期间 commit 丢失。**0.6.47**：新增**候选译词**（默认关闭，`GlossaryLanguage` 控制；`Glossary.swift` + `rime-data/glossary.<lang>.tsv`，`gen-glossary.py` 生成；用户目录词表不被重新打包覆盖）。**0.6.46**：删 0.6.45 的窗口高度半阈值 heuristic flip（fragile，且 `hostWindow(of:)` 返 nil 时仍把 top-left 当 bottom-left 用 → 候选框永在屏左上），改为 同类 IMK 输入法 式**纯信任 host `attributes(...)`** + `NSScreen.screens.contains` 兜底 + `applyRect` 严格 clamp；30ms 重试阈值 20pt → **50pt**（抗 Chromium IPC 同步抖动 5–15pt 亚像素抖动，20pt 每次都触发 re-place 导致「乱跑」）。**0.6.45**：`makeScreenRect`/`hostWindow(of:)` 引入；phraseBoost 与 preedit 音节数**解耦** —— 只要候选 ≥2 字恒得 `+1_000_000`，单字 `counts*100`，多字永远压单字。**0.6.44**：revert 0.6.43 的 `isWindowRelative` 假阳性。**0.6.41**：fresh input 永远高亮 `displayed[0]`。**0.6.40/0.6.39**：确定性 placement（无鼠标启发式）+ fuzzy/简拼/纠错走上游 `pinyin.yaml` + FrequencyTracker debounce+LRU+flush + schema `_schema_version` 自动 reseed |
 
 ## 候选条（0.6.47）
 
@@ -42,11 +42,11 @@ defaults read "/Library/Input Methods/DeskCapIME.app/Contents/Info" CFBundleShor
 
 ## 候选译词（0.6.47）
 
-候选词**下方**显示一条目标语言释义，字号更小，是辅助信息，不会盖过要输入的文字。
-**默认关闭**（不改任何配置时行为与 0.6.46 完全一致）。
+候选词后**同行**显示一条目标语言释义（字号更小，单行 chip），不会盖过要输入的文字。
+**默认关闭**（`GlossaryLanguage` 未设或为 `off` 时不显示）。
 
 ```sh
-# 开启英语译词（立即生效，无需重启 IME —— 候选刷新时实时读取）
+# 开启英语译词（几秒内生效，无需重启 IME —— 语言设置 2s 缓存 TTL）
 defaults write com.office.deskcap.inputmethod.symi GlossaryLanguage -string en
 # 关闭
 defaults write com.office.deskcap.inputmethod.symi GlossaryLanguage -string off
@@ -75,10 +75,15 @@ python3 macos-ime/scripts/gen-glossary.py --check    # 只校验（重复键 / �
 `GlossaryLanguage` 设成 `ja`。支持任意语言段，不需要改代码。
 
 **查找规则**：整词精确命中 → 逐字 ` · ` 合成（`停下来` → `stop · come · down`），
-任一字查不到就不显示 —— 宁缺毋滥。释义截断到 22 字符，单候选宽度上限 170pt。
+任一字查不到就不显示 —— 宁缺毋滥。释义截断到 **12 字符**（`Glossary.maxGlossChars`），单候选宽度上限 170pt。
 
-**数据来源与许可**：内置种子是 DeskCap **自撰**的常用词释义（**441 单字 + 272 词组**，0.6.53/0.6.54 两轮扩充），
-**不含任何第三方词库数据**，与 GPL 词库（如雾凇拼音、青简的 `qingjian-translate`）无关。
+**缓存与生效时机**：语言开关（`GlossaryLanguage`）在 **2 秒缓存 TTL** 后自动生效（1.0.3 修复；此前缓存永久不失效、
+`invalidate()` 无人调用）；**词表文件内容本身的修改需重启输入法进程重新加载**（`entries(for:)` 为进程内缓存，避免打字时反复读盘）。
+
+**数据来源与许可**（更正旧文错误描述）：随包 `rime-data/glossary.en.tsv` 共 **14,952 条数据**（单字 14,681 + 词组 271）——
+单字为自建校订（442 条优先）+ **Unicode Unihan `kDefinition` 补充**，许可为 **Unicode License v3**
+（全文在 `licenses/UNICODE-LICENSE.txt`，并随包在 `Contents/Resources/licenses/`）；词组为自撰。
+用户目录 `~/Library/Application Support/DeskCap/rime/glossary.en.tsv` 若存在则优先覆盖 bundle 种子（安装脚本只在用户目录缺失该文件时播种、不覆盖已有用户词表；读取时先读 bundle 再读用户目录，同名词条由用户目录覆盖）。
 
 ## 已知缺口
 
@@ -348,7 +353,7 @@ grep -c 'error' ~/Library/Application\ Support/DeskCap/logs/ime.log
 | dirs / uiautomation / arboard / rdev | 7.0.0 / 0.26.0 / 3.7.0 / 0.5.3 | 同 | ✅ 最新 |
 | image / objc2 / uuid / regex / anyhow / thiserror / libc | 0.25.10 / 0.6.5 / 1.29.3 / 1.13.2 / 1.0.105 / 2.0.21 / 0.2.191 | 同 | ✅ 最新 |
 
-CI 与本机自检：本机 `node -v` = v26.13.1，CI `node-version: 24`，`package.json engines.node >=24`，三处一致 ≥ 24。
+CI 与本机自检：本机 `node -v` = v26.15.0，CI `node-version: 24`，`package.json engines.node >=24`，三处一致 ≥ 24。
 
 ### 2026-12 GitHub 上游对标
 
@@ -381,3 +386,105 @@ strings /Applications/DeskCap.app/Contents/MacOS/deskcap | grep -Fc "$REPO_ROOT"
 > 本机 `/Library/Input Methods/DeskCapIME.app` 已为 **1.0.2**（build 3，Developer ID 签名，`codesign --verify --deep --strict` 通过）：
 > `ime.log` 实测 `server up … v1.0.2`、`shared=/Library/Input Methods/DeskCapIME.app/Contents/Resources/rime-data`；
 > 覆盖安装走 `INSTALL_TO_SYSTEM=1 bash macos-ime/scripts/build-and-install.sh`（管理员授权），装后清理 `macos-ime/build` 与 `.build-ime`。
+
+
+---
+
+## 1.0.5 / IME 1.0.3 全面审查与上游拉取比对（2026-12-25，ponytail-audit 最新版 + PUA）
+
+### Skills 版本核验（联网查上游仓库）
+
+| Skill | 本地位置 | 上游 | 核验结果 |
+|---|---|---|---|
+| ponytail | `~/.workbuddy/skills/ponytail`（v5.4.0） | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | 最新 release/tag **v5.4.0**（2026-12-12）；`SKILL.md` 与上游 `main` **逐字节一致** |
+| ponytail-audit | `~/.workbuddy/skills/ponytail-audit` | 同上 `skills/ponytail-audit` | `SKILL.md` 与上游 `main` **逐字节一致**（最新） |
+| PUA | `~/.workbuddy/skills/pua` | [tanweai/pua](https://github.com/tanweai/pua) | 最新 release **v3.5.1**（2026-09-09）；`SKILL.md` 与上游 `main` `skills/pua/SKILL.md` **逐字节一致**（最新） |
+
+三者均已在本地正确部署，版本即上游最新，本轮直接按最新文本执行审查。
+
+### 审查发现与修复（correct → safe → holds under load → tested → fast → lean）
+
+**Must fix（已修）**
+
+1. **输入线程仍有绕过的无界同步恢复（延迟根因）**：1.0.3 只把 `recover_chinese_before_send` 搬进后台 150ms 等待，漏了 `engine.rs` 的 `emit_typing_segment → upgrade_chat_typing_from_ax → recover_chinese_on_send` —— 它在调用线程（含 `input_worker`）上**同步**执行 `snapshot_committed_text`（250ms 预算）+ `ax_recover_chinese`（deep AX）+ `sleep(80ms)` + 第二次 `ax_recover_chinese` + `ocr_composer_chinese`（OCR helper 子进程 `.output()` 无超时等待）。这解释了为何 1.0.4 时期日志仍有 `lag input_worker` ERROR（12-22~12-25 实测单文件仍见 8424ms、8424/1244ms 等破千毫秒项，5 天合计 max 20.5s）。
+   **修复**：删除 `recover_chinese_on_send`（无其它调用方），统一走 `recover_chinese_before_send`（后台 worker + 150ms 有界 + 熔断 + `catch_unwind`）；`on_mouse_click` / `on_key_input` 仅在缓冲区确有未落盘文本（`has_open_input()`）时才触发 `pre_upgrade`，没有打字的点击不再白跑 AX/OCR。
+2. **IME 每次上屏都重写词频 JSON（反复擦写）**：`FrequencyTracker.hide() → flush()` 无脏判断，每次候选窗隐藏（即每次上屏）都原子重写整个 `deskcap_freq.json`（~50 KB，一天上千次）。**修复**：增加 `dirty` 标志，`record` 置脏、仅脏时落盘，无变化 0 写盘。
+3. **IME 日志整文件重写与刷屏（反复擦写 + 主线程开销）**：`CandidateWindow` 每帧 `show` 写 1 行、定位探测再写多条 `IMELog.write`；`IMELog` 超 256 KB 即「读全文 → 取后半 → 整文件重写」。**修复**：热路径全部走 `IMELog.debug`（`@autoclosure` 延迟求值，默认关闭，主线程零字符串拼接；排障用 `defaults write com.office.deskcap.inputmethod.symi IMEDebugLog -bool true` 后重启输入法开启）；超限改 **O(1) rename** 到 `ime.log.1`（512 KB 上限，单备份）；时间戳加 `MM-dd`；目录 `0700`、文件 `0600`。
+4. **设置页切换译词语言不生效（正确性）**：`Glossary.cachedLanguage` 永久缓存，注释声称由 `invalidate()` 失效，但全仓 `invalidate()` **零调用方** → 工作台切换语言必须重启输入法才生效。**修复**：语言缓存改 **2 秒 TTL**（每次打字周期最多读一次 UserDefaults，几秒内生效），删除无调用方的 `invalidate()`，词表文件内容改动仍需重启加载（避免打字中反复读盘解析 50k 行卡主线程）。
+
+**Should fix（已修）**
+
+- **词频排序每键整表复制字典**：`rank()` 每次复制整个 `counts`（最多 20,000 项）→ 改为只取当前 5 个候选对应的 `Int` 数组。
+- **输入法主线程读 token 文件**：`Bridge.send` 每次 flush 在主线程同步 `String(contentsOfFile: agent.token)` → 读文件与组包移到 `ioQueue` 后台队列，URLSession 仍为异步发送。
+- **候选面板底部翻转几何错误 + 最后一页仍显示 `∨` + 不支持点击翻上一页**：`setFrameTopLeftPoint` 的 y 是面板**顶边**，旧 `applyRect` 把翻转后的 `origin.y` 放在 `rect.maxY`（导致面板整片压在文字上），且底部溢出判断按 `y` 向上增长（方向反了）；`moreLabel` 用 `pageCount <= 1` 判断导致最后一页仍显示 `∨`。**修复**：按顶边语义重写 `applyRect` 双向夹紧，加入会话最大高度记忆（借鉴 MSIME `flipDecisionHeight` 思路）；`prevLabel(‹)`/`moreLabel(∨)` 双向可点翻页（`page` 与 `pageCount` 判断可见性）。
+- **DeskCap 日志刷屏与权限过宽**：`wechat pre_send` 的 `miss` / `budget_exhausted` 每次尽力恢复都打 INFO（几千条/5 天）→ 新增 `logutil::info_throttled`（60s 按 key 节流，保留命中日志与限频留痕）；`logutil` 原先默认 `logs/` 0755、`deskcap.log` 0644 → 改目录 `0700`、OpenOptions `.mode(0o600)`，启动时收紧历史文件权限。
+- **`/ime/commit` 元数据无长度上限**：`app` 截断至 200 字、`source` 截断至 64 字（`text` 上限 2000 字不变）。
+- **死代码与文档脱节的 UI 文案**：删 `recover_chinese_on_send`、`Glossary.invalidate`；UI「译词在候选词下方」改为「后同行」、去掉写死的词表条数、截图提示注明「开启最小 60」（后端 `<60` 会归 0）；`RimeEngine` 的 `distribution_version` 由硬编码 `"0.6"` 改读 bundle 版本。
+- **AGENTS / 内置 Skill / NOTICE / README 脱节**：`AGENTS.md` 中 IME 版本与 `macos-ime/PONYTAIL-AUDIT` 死路径、图标路径已修正；`skills/deskcap/SKILL.md` 里的 `Product version: 1.0.22` / `IME 0.6.55` / `releases/DeskCap_1.0.11_x64-setup.exe` 等过时描述已更正为 1.0.5 / 1.0.3 与 CI Releases 渠道。
+
+**开源合规补齐（发现的真实缺口）**
+
+- **安装包内缺许可全文**：此前桌面 `.app` 与 IME `.app` 的 `Contents/Resources/` 只有图标和 rime-data，THIRD-PARTY 声称的「随附许可全文」实际只存在于仓库。本轮：
+  - `tauri.conf.json` 增加 `bundle.resources`；`build-and-install.sh` 增加资源拷贝 → 两端 `.app/Contents/Resources/` 内均包含 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（实测打包目录确认）。
+  - `glossary.en.tsv` 含 Unicode Unihan 数据（Unicode License v3 要求附版权与全文），原 `licenses/` 只有 LGPL/GPL/Apache，现补齐 **`licenses/UNICODE-LICENSE.txt`** 与 **`licenses/BSD-3-Clause.txt`**（librime / LevelDB）；THIRD-PARTY、`rime-data/NOTICE.md`、`gen-glossary.py` 注释中「glossary 不含第三方词库」的矛盾表述已更正并写明准确词表条数（14,952 条）。
+  - **`licenses/GPL-3.0.txt` 保留**：LGPL-3.0 以 GPL-3.0 为基础，许可正文要求一并附 GPL-3.0 文本（`NOTICE.md` 与 THIRD-PARTY 均已引用），不删。
+
+### 输入法上游最新版本拉取与优劣势比对（2026-12-25）
+
+| 上游 | 最新版本与日期（GitHub API 实测） | 优势 | 相对本项目的不足 / 不适用原因 | 本轮吸收点（独立实现，未复制 GPL 代码） |
+|---|---|---|---|---|
+| **WindInput 清风** | 稳定 `v0.136.0`（2026-12-04）；预发布 `v0.137.0-beta.2`（2026-12-23）；main 2026-12-25 活跃 | Rust 跨平台（TSF/IMK/fcitx5）自研引擎、轻量、主题市场、方案驱动 | GPL-3.0（与 MIT 闭源/混合分发不兼容）；不含 Agent 日账采集通道 | 轻量运行与资源收敛目标（本轮删词频全量写、减少主线程 IO） |
+| **MSIME 水杉** | macOS `platforms/macos/version.txt` = **0.63.0**（main 2026-12-25 活跃）；Windows release `windows-v0.9.0`（2026-12-24） | 跨平台共享 Rust 引擎 + 原生宿主；候选 UI 完成度高（动效、主题、翻页组件）；离线释义、PRIVACY 可核对 | GPL-3.0；本体含可选云联想/统计上报（非零遥测） | 借鉴 `CandidatePlacement` 的 `flipDecisionHeight`（会话最大高度防翻页上下跳动）与 `CandidatePager` 双向翻页（`CandidatePager.h`） |
+| **Squirrel 鼠须管** | 稳定 tag `1.1.2`（2026-01-14）；rolling `latest` 构建 2026-12-22 更新 | 同核 librime、最成熟的 macOS 词库/配置生态；`SquirrelPanel` 有 `canPageUp`/`canPageDown` 双向翻页指示与显式偏移（offsetHeight） | GPL-3.0；候选框 UI 主题较多但无日账上报 | 借鉴 `SquirrelPanel.swift` 的 `canPageUp: page > 0` / `canPageDown: !lastPage` 双向翻页逻辑（独立 Swift 实现） |
+| **librime**（引擎库） | 上游 release `1.19.0`（2026-12-19）；Homebrew stable `1.18.0_2` | 拼音引擎上游持续维护（1.18.0 11-25，1.19.0 12-19） | BSD-3（库本身可商用），但词库 `rime-luna-pinyin` / `rime-essay` 为 LGPL-3.0 | 本机 Homebrew 当前为 **1.17.0_2**（动态链接原样使用，未改源码）；本轮尝试 `brew upgrade librime` 因本机到 ghcr.io bottle 下载 5 分钟超时未完成，动态库 ABI 兼容，不影响运行 |
+| **ds-input / KeyCastr / Keyty** | ds-input 55★（2026-06 后未动）；KeyCastr 15.2k★；Keyty ~287★ | LLM 整句转换（ds-input）/ 演示按键可视化（KeyCastr/Keyty） | 会把输入发外部 API 或把按键画在屏幕上（泄露面） | 不采用，明确排除 |
+
+### 技术栈最新核对（2026-12-25，npm view / crates.io API 实测）
+
+| 包 | 本轮版本 | 上游最新 | 上游发布日期 | 结论 |
+|---|---|---|---|---|
+| xcap (crate) | **0.11.0** | 0.11.0 | 2026-12-22 | ✅ 本轮升（0.10.1 → 0.11.0，编译与调用兼容） |
+| tokio (crate) | **1.55.0** | 1.55.0 | 2026-12-20 | ✅ 本轮升（1.54.2 → 1.55.0） |
+| uuid (crate) | **1.30.0** | 1.30.0 | 2026-12-22 | ✅ 本轮升（1.29.3 → 1.30.0） |
+| thiserror (crate) | **2.0.24** | 2.0.24 | 2026-12-23 | ✅ 本轮升（2.0.21 → 2.0.24） |
+| tauri / tauri-build | 2.13.1 / 2.8.1 | 2.13.1 / 2.8.1 | — | ✅ 已最新 |
+| axum / serde / serde_json | 0.8.9 / 1.0.230 / 1.0.157 | 同左 | — | ✅ 已最新 |
+| parking_lot / dirs / uiautomation / arboard | 0.13.0 / 7.0.0 / 0.26.0 / 3.7.0 | 同左 | — | ✅ 已最新 |
+| image / objc2 / regex / anyhow | 0.25.10 / 0.6.5 / 1.13.2 / 1.0.105 | 同左 | — | ✅ 已最新 |
+| vite (npm) | **8.4.6** | 8.4.6 | 2026-12 | ✅ 本轮升（8.4.4 → 8.4.6） |
+| @vitejs/plugin-react | **6.4.0** | 6.4.0 | 2026-12 | ✅ 本轮升（6.3.1 → 6.4.0） |
+| vis-timeline | **8.8.0** | 8.8.0 | 2026-12 | ✅ 本轮升（8.6.0 → 8.8.0） |
+| typescript / react / react-dom | 7.1.2 / 19.3.1 / 19.3.1 | 同左 | — | ✅ 已最新 |
+| @tauri-apps/api / cli / plugin-autostart | 2.13.0 / 2.13.1 / 2.7.0 | 同左 | — | ✅ 已最新 |
+| Node | 本机 v26.15.0 · CI 24 | v26 Active LTS | — | ✅ `engines.node >=24`，三处一致 |
+
+### 本地验证命令
+
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml          # 35 passed（新增 info_throttled 节流测试）
+cargo check --manifest-path src-tauri/Cargo.toml --all-targets  # 0 warnings
+pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6 通过
+# Swift 逻辑自检（dirty 脏写与 rank 排序，独立编译运行）→ ALL_SWIFT_TESTS_PASS
+# 两端安装包 Contents/Resources/licenses 检查 → 5 份许可全文随包
+# API 全端点实测 → 200（Bearer）/ 401（无 token）/ 400（空 commit）/ /config 不含 token
+```
+
+### 本机实测记录（2026-12-25 15:40，DeskCap 1.0.5 + IME 1.0.3 已装本机）
+
+- **安装与签名**：`/Applications/DeskCap.app` = **1.0.5**、`/Library/Input Methods/DeskCapIME.app` = **1.0.3**（build 4）；
+  两端 `codesign --verify --deep --strict` 均通过（Developer ID + hardened runtime）；两进程各 **1 个**（无多实例）。
+- **随包许可 MD5 一致**（Python `hashlib.md5` 对仓库与已安装包内文件实测比对）：
+  `BSD-3-Clause.txt` = `60359ba5aa25bf1f3427cfa1bcb8484b`、`UNICODE-LICENSE.txt` = `c490f5033caed9d519db6af60f7b55eb`
+  在桌面端与输入法包内均与仓库逐字一致（`THIRD-PARTY-NOTICES.md` 同样一致）。
+- **资源占用**：DeskCap `state=running`、`mem_mb=31`、`mem_peak_mb=37 MB`；IME RSS 约 **35 MB**；空闲 CPU 约 0%。
+  启动后 60s `maintenance auto` 准时出现一次（`deleted_sessions=0`，正常保底巡检）。
+- **权限收紧**：数据根目录、`logs/`、`sessions/` 均为 `drwx------`（`0700`）；`deskcap.log` / `deskcap.log.1` / `ime.log` 均为 `-rw-------`（`0600`）。
+  已清理本机遗留的 `*.old-20261021-*` 与 3 个 `ime-active.sb-*` 废弃临时文件；构建目录 `.app` 均已反注册并删除。
+- **API 实测**：`/health` 返回 `version=1.0.5`、`cloud_upload=false`；`/status` `/knowledge/day/summary` `/knowledge/day` `/days` `/config` `/events` 均 200；
+  无 token / 错 token 401；`/config` 不含 `agent_api_token`；`/knowledge/day` 仅含文本类事件（无 mouse_click 流）；`/ime/commit` 无 token 401、空 text 400。
+- **Swift 逻辑测试**：临时独立编译测试（不进仓库）验证 `rank` 排序与 `FrequencyTracker` 脏写：无新 record 时连续 `flush()` 文件 mtime 不变（0 写盘），
+  `record` 后 `flush()` mtime 更新，输出 `ALL_SWIFT_TESTS_PASS`。
+- **其它本地清理 / 修复**：
+  - 修复 `scripts/gen-icons.py`：历史批量替换把 5 个 Apple iconset 文件名写成假邮箱且尺寸重复，已还原为标准 10 项（用 `/tmp` 实测 `iconutil` 成功生成 1024px icns，未改动仓库现有图标）；
+    删除外部 ImageMagick `identify` 调用，改纯 Python PIL 逐层校验 ICO（含 32px 首层检查）。
+  - `lag input_worker` 的无界同步路径已从源码彻底移除（全仓 `recover_chinese_on_send` 调用 0 处，函数已删），上线后随使用观察 lag 指标收敛。

@@ -9,7 +9,7 @@ use std::os::raw::c_longlong;
 use std::path::PathBuf;
 use std::process::Command;
 use std::ptr;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 use xcap::Window;
 
 type AXUIElementRef = *mut c_void;
@@ -330,37 +330,10 @@ pub fn ocr_composer_chinese() -> Option<String> {
     }
 }
 
-/// Full recovery used at chat flush time. Returns (text, capture tag).
-pub fn recover_chinese_on_send() -> Option<(String, &'static str)> {
-    if let Some(t) = crate::ax_text::snapshot_committed_text(true) {
-        if accept_candidate(&t) {
-            return Some((t, "ax_commit"));
-        }
-    }
-    if let Some(t) = ax_recover_chinese() {
-        return Some((t, "ax_deep"));
-    }
-    // Composer may clear on Enter; brief wait then bubble / OCR.
-    std::thread::sleep(Duration::from_millis(80));
-    if let Some(t) = ax_recover_chinese() {
-        return Some((t, "ax_bubble"));
-    }
-    // OCR must run while composer still shows 汉字 — call BEFORE enter ideally.
-    // On Enter the strip may already be empty; still try once.
-    if let Some(t) = ocr_composer_chinese() {
-        crate::logutil::info(&format!("wechat ocr_commit chars={}", t.chars().count()));
-        return Some((t, "ocr_commit"));
-    }
-    None
-}
+/// Full recovery used at chat flush time was removed in 1.0.5 (unbounded sync AX/OCR on
+/// caller thread); all recovery now goes through `recover_chinese_before_send()` below
+/// (background worker + 150ms budget + cooldown + catch_unwind).
 
-/// OCR *before* promoting/flushing Enter — best chance to see on-screen 汉字.
-///
-/// 0.6.49 观测补丁 — 这条链跑在 `input_worker` 上（见 `engine.rs:on_key_input`），
-/// 是**同步阻塞**的：AX 深读 + Vision OCR 都可能几百 ms 到秒级。
-/// 本机实测 `deskcap.log` 出现 769 条 `WARN lag input_worker=`，峰值 17390ms。
-/// 这里加分段耗时打点，把「卡在哪一步」变成可 grep 的数字，
-/// 避免下次只能靠猜或靠整体 lag 反推。行为不变，只加日志。
 /// AX 熔断：上次 AX 调用耗时超过 1 秒 → 冷却 60 秒。
 ///
 /// 1.0.2 修 —— `snapshot_committed_text` 里有 250ms 遍历预算，但**单次 AX IPC
@@ -474,13 +447,18 @@ fn recover_chinese_before_send_inner() -> Option<(String, &'static str)> {
         }
     }
     // 总预算 400ms：AX/OCR 都只是"尽力把拼音升级成汉字"，不值得为它卡住
-    // 输入线程（历史实测 1.6–4.3 s，日志 15 条 ERROR lag input_worker）。
+    // 输入线程（历史实测 1.6–4.3 s）。预算只跑在 wechat-recover 后台线程，
+    // miss / budget_exhausted 走节流（60s 最多一条 per stage），不再每次刷屏。
     const TOTAL_BUDGET_MS: u128 = 400;
     if t_all.elapsed().as_millis() > TOTAL_BUDGET_MS {
-        crate::logutil::info(&format!(
-            "wechat pre_send stage=budget_exhausted ms={} (after ax_commit)",
-            t_all.elapsed().as_millis()
-        ));
+        crate::logutil::info_throttled(
+            "wechat_pre_send_budget",
+            60,
+            &format!(
+                "wechat pre_send stage=budget_exhausted ms={} (after ax_commit)",
+                t_all.elapsed().as_millis()
+            ),
+        );
         return None;
     }
     let t_ax = t_all.elapsed().as_millis();
@@ -494,10 +472,14 @@ fn recover_chinese_before_send_inner() -> Option<(String, &'static str)> {
     }
     let t_deep = t_all.elapsed().as_millis();
     if t_all.elapsed().as_millis() > TOTAL_BUDGET_MS {
-        crate::logutil::info(&format!(
-            "wechat pre_send stage=budget_exhausted ms={} (after ax_deep)",
-            t_all.elapsed().as_millis()
-        ));
+        crate::logutil::info_throttled(
+            "wechat_pre_send_budget",
+            60,
+            &format!(
+                "wechat pre_send stage=budget_exhausted ms={} (after ax_deep)",
+                t_all.elapsed().as_millis()
+            ),
+        );
         return None;
     }
     if let Some(t) = ocr_composer_chinese() {
@@ -509,11 +491,15 @@ fn recover_chinese_before_send_inner() -> Option<(String, &'static str)> {
         ));
         return Some((t, "ocr_commit"));
     }
-    // 全miss 也要留一条，否则「没打中」和「没跑」在日志上分不开。
-    crate::logutil::info(&format!(
-        "wechat pre_send stage=miss ms={} (before_ocr={}ms)",
-        t_all.elapsed().as_millis(),
-        t_deep
-    ));
+    // 节流留痕：保留诊断可观测性，但不随每次点击/回车刷屏。
+    crate::logutil::info_throttled(
+        "wechat_pre_send_miss",
+        60,
+        &format!(
+            "wechat pre_send stage=miss ms={} (before_ocr={}ms) [throttled 60s]",
+            t_all.elapsed().as_millis(),
+            t_deep
+        ),
+    );
     None
 }

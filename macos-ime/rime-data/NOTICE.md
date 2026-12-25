@@ -8,7 +8,7 @@
 `essay.txt` · `punctuation.yaml` · `symbols.yaml`
 
 上游：rime-luna-pinyin / rime-essay / rime-prelude（均为 LGPL-3.0）。
-许可全文：仓库 `licenses/LGPL-3.0.txt` + `licenses/GPL-3.0.txt`。
+许可全文：仓库 `licenses/LGPL-3.0.txt` + `licenses/GPL-3.0.txt`；随包在 `Contents/Resources/licenses/`。
 
 **LGPL 合规要点**：这些文件由 IME 进程**运行时加载**（bundle 内置 +
 用户目录 `~/Library/Application Support/DeskCap/rime/` 优先覆盖），
@@ -21,9 +21,13 @@
 
 ## 自有版权（非 LGPL）
 
-`deskcap_hot.dict.yaml` · `key_bindings.yaml` · `default.yaml` ·
-`glossary.en.tsv` · `_schema_version`
+`deskcap_hot.dict.yaml` · `key_bindings.yaml` · `default.yaml` · `_schema_version`
 
-以上由 DeskCap 自建。`glossary.en.tsv` 为自撰英文释义，**不含第三方词库**。
+以上由 DeskCap 自建（MIT）。
 
-详见仓库根 `THIRD-PARTY-NOTICES.md`。
+**`glossary.en.tsv`（译词数据）为混合来源**：
+- 自建校订词（优先）为 DeskCap 自有（MIT）；
+- 单字释义另含 **Unicode Unihan `kDefinition`** 补充（**Unicode License v3**，已做清洗/截断修改），
+  许可全文见 `licenses/UNICODE-LICENSE.txt`（随包在 `Contents/Resources/licenses/`）。
+
+详见 `Contents/Resources/THIRD-PARTY-NOTICES.md`（仓库根同名文件）。
