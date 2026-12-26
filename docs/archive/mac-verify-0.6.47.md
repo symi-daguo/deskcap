@@ -219,7 +219,7 @@ $ curl -s -H "Authorization: Bearer $TOK" http://127.0.0.1:8765/status
 
 $ curl -s -H "Authorization: Bearer $TOK" \
     "http://127.0.0.1:8765/knowledge/day/summary?date=2026-10-14"
-by_app: WorkBuddy 2398字/269事件、微信 1176/170、MiniMax Code 433/91 …（9 个 app）
+by_app: 某桌面 AI 客户端 2398字/269事件、微信 1176/170、MiniMax Code 433/91 …（9 个 app）
 
 $ curl -s -H "Authorization: Bearer $TOK" \
     "http://127.0.0.1:8765/knowledge/day?date=2026-10-14&limit=5"

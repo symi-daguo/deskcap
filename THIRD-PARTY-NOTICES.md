@@ -5,7 +5,7 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 项目**分发并使用**下列第三方开源组件；每个组件按其自身许可条款使用，
 本项目不对其重新授权。其中 Rime 数据与派生方案 YAML 为 **LGPL-3.0**（见 §2）。
 
-> 更新日期：2026-12-26（补充版权署名明细与固定版本源码入口） · 适用版本：DeskCap **1.0.7** / DeskCapIME **1.0.3**
+> 更新日期：2026-12-26（补充版权署名明细与固定版本源码入口） · 适用版本：DeskCap **1.0.8** / DeskCapIME **1.0.3**
 >
 > **许可口径**：自研代码 MIT；Rime 词库 LGPL-3.0。
 > 许可全文见仓库 `licenses/` 目录；安装包内随附于 **`Contents/Resources/licenses/`**（另附 `LICENSE` 与本文件）。
@@ -69,11 +69,11 @@ OpenCC 1.4.2、LevelDB 1.23。
 
 ### 对应源码入口（可直接获取的固定版本地址）
 
-- 本仓库词库与方案源文件（对应 `v1.0.7` 发布版本）：
-  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data
+- 本仓库词库与方案源文件（对应 `v1.0.8` 发布版本）：
+  https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/rime-data
   （`main` 持续更新入口：https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data ）
-- 词库、英文释义生成与打包脚本（对应 `v1.0.7`）：
-  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts
+- 词库、英文释义生成与打包脚本（对应 `v1.0.8`）：
+  https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/scripts
 - 上游源码仓库：
   - rime-luna-pinyin：https://github.com/rime/rime-luna-pinyin
   - rime-essay：https://github.com/rime/rime-essay
@@ -137,8 +137,8 @@ uuid 1.30.0 · thiserror 2.0.24 · serde 1.0.230 · serde_json 1.0.157 · chrono
 ## 5. 源码入口与联系
 
 - **项目源码总入口**：https://github.com/symi-daguo/deskcap
-- **Rime 词库对应源码（v1.0.7 固定版本）**：https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data
+- **Rime 词库对应源码（v1.0.8 固定版本）**：https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/rime-data
   （Rime 词库与方案的"对应源码"即上述 YAML / TXT 源文件本身，可直接编辑、修改并在本地重新加载；派生文件的生成/构建脚本见
-  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts ）。
+  https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/scripts ）。
 - 许可疑问可通过 GitHub Issues 联系 DeskCap Contributors：
   https://github.com/symi-daguo/deskcap/issues

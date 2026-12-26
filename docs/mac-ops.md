@@ -497,11 +497,11 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
 ### 现场取证（用户反馈「语音说了很多话完全没识别」）
 
 1. **用户的话其实部分已被 AX 采到，但残缺、重复且混入 UI 占位符**：
-   - 日账 16:15:57–16:16:21 在 WorkBuddy 抓到 160 / 6 / 173 / 108 / 25 字几段语音转写汉字（非键盘输入）；
+   - 日账 16:15:57–16:16:21 在某桌面 AI 客户端抓到 160 / 6 / 173 / 108 / 25 字几段语音转写汉字（非键盘输入）；
    - 但同窗口反复出现占位文本 `今天帮你做些什么？@ 添加上下文...`（`AXValue` 开头带 `\ufeff\n`）、`发消息或创建任务...`、
      `rangeDom`，以及切到 Clash Verge 换节点时抓到代理节点名 `🇭🇰 Super 香港01`；
    - 相邻记录出现整段重叠重发（173 字内重复 160 字里的句子）与开头缺字。
-2. **AX 探针实测**：WorkBuddy 输入框 role = `AXTextArea`，空态 `AXValue` = `"\ufeff\n今天帮你做些什么？…"`（27 字符，`AXPlaceholderValue` 为空）；
+2. **AX 探针实测**：桌面 AI 客户端输入框 role = `AXTextArea`，空态 `AXValue` = `"\ufeff\n今天帮你做些什么？…"`（27 字符，`AXPlaceholderValue` 为空）；
    豆包输入框 role = `AXTextArea`，空态 `AXValue` = `"发消息或创建任务... / 使用技能 @ 添加资料"`（placeholder 直接放在 `AXValue` 里）。
 
 ### 根因（代码级）
@@ -524,7 +524,7 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
 
 - `cargo test` **45 passed**（含 `full_pipeline_voice_session_exact_text` 端到端管线测试：同前缀两段语音、清空间隔、流式改字拼回原文）；
   `cargo check --all-targets` **0 warnings**。
-- 本机实测：安装 DeskCap **1.0.6** 后 `mem_mb=32 / mem_peak_mb=40`、权限三项 true；用户在 WorkBuddy 中语音输入短句
+- 本机实测：安装 DeskCap **1.0.6** 后 `mem_mb=32 / mem_peak_mb=40`、权限三项 true；用户在桌面 AI 客户端中语音输入短句
   （「检查候选框位置与输入稳定性问题」15 字）作为单条干净记录落盘，无占位文本污染。
 
 
@@ -558,3 +558,12 @@ pnpm exec tsc --noEmit && pnpm build                     # TS 7.1.2 + Vite 8.4.6
 - **签名实测（诚实记录）**：当前仓库**未配置** `APPLE_CERTIFICATE_P12` 等 Secrets，故 CI 产出的 `DeskCap_1.0.7_aarch64.dmg` 与 `DeskCapIME.zip` 均为 **`Signature=adhoc`（未公证）**，`stapler validate` 返回无票据；`.exe` 未签名。已同步修正 README、`releases/README.md`、AGENTS.md 与 workflow Release 模板中的签名说明，并在远端 Release notes 明确告知放行方式（右键打开 / `xattr -cr`）。
 - 随包许可证实测与仓库逐字节一致：桌面 `.app` `Resources/licenses/`（5 份许可）+ `LICENSE` + `THIRD-PARTY-NOTICES.md` 共 **7 份 MD5 全匹配**；IME `.app` `Contents/Resources/` 含 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` 与 `rime-data/luna_pinyin.dict.yaml`。
 - 本机安装运行：桌面 `1.0.7`（本机 Developer ID 签名，`codesign --verify --deep --strict` 通过）与 `/Library/Input Methods/DeskCapIME.app` `1.0.3` 单实例运行；连续运行 1 小时 RSS 约 **54 MB / 23 MB**，日志 `0700`/`0600`，近 1 小时 **0 panic、0 input_worker 延迟告警**。
+
+---
+
+## 1.0.8 对外代号清理与合规收尾（2026-12-26）
+
+- **对外接口与界面文案清理**：`/knowledge` 响应 `usage` 字段、`/config` 响应 `note` 字段与 `src/App.tsx` Agent 页 3 处标签中的内部协作代号改为通用 Agent 表述；公开文档、Skill 与 `docs/archive/`、`docs/mac-ops.md` 中残留的内部应用代号一并中性化（`config.rs` 应用名匹配与 `text_delta.rs` 测试输入键属功能测试数据，不影响对外展示）。
+- **历史文档隐私核查**：对 `docs/archive/`、`docs/mac-ops.md` 全量扫描个人姓名、Team ID、公司全称、非回环 IP、令牌、手机号、`/Users/`、`/Volumes/` 路径，**0 命中**；按「文件删除决策归维护者」原则保留历史审计记录不删档。
+- **广告法与许可**：宣传页、README、Release 说明去除绝对化宣传用语；统一写明「自研代码 MIT；Rime 词库 LGPL-3.0」，附原始版权署名与固定版本源码入口；宣传页与主站首页页脚不展示公司全称，仅保留居中的备案号与工信部链接。
+- **Release 校验自动化**：`build.yml` `release` job 新增 `Generate SHA256SUMS` 步骤，打 tag 时自动生成并随附 `SHA256SUMS.txt`（含三端安装包 SHA-256）；本机与 CI 产物一致性以 `SHA256SUMS.txt` 为准。

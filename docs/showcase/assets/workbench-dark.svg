@@ -22,7 +22,7 @@
 <text x="200.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">设置</text>
 <text x="308.0" y="116" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="19" fill="#98a1b3" text-anchor="middle">Agent</text>
 <rect x="1236" y="96" width="109.68" height="28" rx="14.0" fill="#2dd4a7" fill-opacity="0.12"/>
-<text x="1248" y="114.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#2dd4a7" text-anchor="start" font-weight="600">1.0.7 · 正式版</text>
+<text x="1248" y="114.9" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#2dd4a7" text-anchor="start" font-weight="600">1.0.8 · 正式版</text>
 <rect x="32" y="152" width="944" height="716" rx="12" fill="#161a22" stroke="#2a3040" stroke-width="1.4"/>
 <text x="56" y="192" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="21" fill="#e7eaf0" text-anchor="start" font-weight="700">实时文本流</text>
 <text x="952" y="191" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="end">完整显示正文 · 不加省略号</text>

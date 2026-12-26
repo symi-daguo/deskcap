@@ -1,6 +1,6 @@
 # DeskCap — local office capture knowledge (read-only)
 
-**Product version: 1.0.7**（Mac IME **1.0.3**；本机 macOS **27**）。macOS / Windows 正式版（Windows 仅采集、需 WebView2）；Linux 暂不适配（未验证、不提供安装包）。
+**Product version: 1.0.8**（Mac IME **1.0.3**；本机 macOS **27**）。macOS / Windows 正式版（Windows 仅采集、需 WebView2）；Linux 暂不适配（未验证、不提供安装包）。
 
 This Skill text is **built into the DeskCap Agent tab** (collapsed by default — expand to copy).  
 Customers do not need a separate `SKILL.md` file.
@@ -27,7 +27,7 @@ Customers do not need a separate `SKILL.md` file.
 | 打字 / 剪贴板正文 | `/knowledge/day?date=&since=&limit=` | `typing` + `clipboard_*` only；正文在 **`data.text`** |
 | Live 文本尾 | `/knowledge` | 近 ~80 条文本 |
 
-### Hard rule — 点击、方向键与「只要 API」规则（1.0.7）
+### Hard rule — 点击、方向键与「只要 API」规则（1.0.7 起）
 
 1. **只经 API 调用**：Agent 只允许调用 `BASE`（`http://<host>:8765`）上文档列出的 HTTP 端点并带 `Authorization: Bearer`。
    **禁止**直接读取 `~/Library/Application Support/DeskCap/`（或 Win `%APPDATA%\DeskCap\`）下的 `days/`、`sessions/`、`logs/` 文件。
@@ -311,7 +311,7 @@ UI：所选日 + HH:MM–HH:MM（或全天）→ `exports/`。无导入。
 
 ## Platform
 
-macOS **1.0.7** 与 Windows x64 NSIS **1.0.7** 均为正式版（Windows 仅采集；托盘在任务栏右下角；需 WebView2）。Linux 暂不适配（未验证、CI 不构建、不提供安装包）。
+macOS **1.0.8** 与 Windows x64 NSIS **1.0.8** 均为正式版（Windows 仅采集；托盘在任务栏右下角；需 WebView2）。Linux 暂不适配（未验证、CI 不构建、不提供安装包）。
 macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Windows 界面不展示。
 
 安装包：由 GitHub Actions 统一构建 —— 从 Releases（打 tag 自动发布）或对应 Actions run 的 Artifacts 下载；仓库**不存**安装包二进制。

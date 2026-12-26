@@ -33,7 +33,7 @@ pub fn is_placeholder_text(value: &str, ax_placeholder: Option<&str>) -> bool {
             return true;
         }
     }
-    // 实测 WorkBuddy / 豆包输入框空态占位（含前后换行）
+    // 实测某桌面 AI 客户端 / 豆包输入框空态占位（含前后换行）
     if t.contains("今天帮你做些什么") && t.contains("@") {
         return true;
     }
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn empty_box_then_voice_is_captured_not_swallowed() {
         let mut d = ComposerDelta::default();
-        // 刚切进 WorkBuddy，框里有一段旧草稿 → 基线跳过
+        // 刚切进目标窗口，框里有一段旧草稿 → 基线跳过
         assert!(d.feed("WorkBuddy", "这是一段之前留下的长草稿内容").is_none());
         // 用户发出去（框变空）→ 下一段语音不能再被吞！
         assert!(d.feed("WorkBuddy", "").is_none());
@@ -295,7 +295,7 @@ mod tests {
         // 切去别的 app（非输入框）→ 重置
         assert!(d.feed("Clash Verge", "").is_none());
         d.reset();
-        // 回到 WorkBuddy 框里还有草稿 → 作为基线跳过
+        // 回到目标窗口框里还有草稿 → 作为基线跳过
         assert!(d.feed("WorkBuddy", "工作窗口已有草稿").is_none());
         // 接着说新话 → 只增量新说的
         let (rm, add) = d.feed("WorkBuddy", "工作窗口已有草稿，换了个节点").unwrap();

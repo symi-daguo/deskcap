@@ -4,7 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey.svg)](#平台支持)
 
-**DeskCap 1.0.7** · macOS 拼音输入法 **DeskCapIME 1.0.3**
+**DeskCap 1.0.8** · macOS 拼音输入法 **DeskCapIME 1.0.3**
+
+> 1.0.8：清理 API `/knowledge`、`/config` 说明文案与 Agent 页界面标签中的内部代号，更新合规文案与自动校验清单（输入法保持 1.0.3 不变）。
 
 本机办公采集与智能体知识沉淀工具。把本机的键盘输入、窗口焦点、粘贴记录成**本地日账**（JSONL，只追加不重写），
 通过局域网 HTTP API 供智能体读取；macOS 另带一个基于 Rime（librime）的拼音输入法 `DeskCapIME`，上屏汉字直接进日账。
@@ -93,8 +95,8 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 
 ### 安装包完整性校验（SHA-256）
 
-`v1.0.7` 对应的安装包资产为 `DeskCap_1.0.7_aarch64.dmg`、`DeskCap_1.0.7_x64-setup.exe`、`DeskCapIME.zip`（内含 DeskCapIME 1.0.3），
-校验清单为同 Release 下的 [`SHA256SUMS.txt`](https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/SHA256SUMS.txt)。
+`v1.0.8` 对应的安装包资产为 `DeskCap_1.0.8_aarch64.dmg`、`DeskCap_1.0.8_x64-setup.exe`、`DeskCapIME.zip`（内含 DeskCapIME 1.0.3），
+校验清单为同 Release 下的 [`SHA256SUMS.txt`](https://github.com/symi-daguo/deskcap/releases/download/v1.0.8/SHA256SUMS.txt)。
 下载清单后与安装包放在同一目录执行：
 
 ```bash
@@ -102,7 +104,7 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 shasum -a 256 -c SHA256SUMS.txt
 
 # Windows PowerShell（对照 SHA256SUMS.txt 中的哈希值，不区分大小写）
-(Get-FileHash .\DeskCap_1.0.7_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\DeskCap_1.0.8_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 ---
@@ -326,8 +328,8 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
   `librime` 版权为 `Copyright (c) 2014, RIME Developers`；候选英文释义补充数据版权为 `© Unicode, Inc.`（Unicode License v3）。
   许可全文（含 `LGPL-3.0.txt` 与 `GPL-3.0.txt`）随仓库 [`licenses/`](licenses/) 与各安装包 `Contents/Resources/licenses/` 一并分发。
 - **完整源码入口（含 LGPL 对应源码）**：
-  - 本仓库词库与方案源文件（YAML / TXT 即源码）：[`macos-ime/rime-data/`](https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data)（`main` 最新见 [此处](https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data)）
-  - 词库与释义生成、打包脚本：[`macos-ime/scripts/`](https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts)
+  - 本仓库词库与方案源文件（YAML / TXT 即源码）：[`macos-ime/rime-data/`](https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/rime-data)（`main` 最新见 [此处](https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data)）
+  - 词库与释义生成、打包脚本：[`macos-ime/scripts/`](https://github.com/symi-daguo/deskcap/tree/v1.0.8/macos-ime/scripts)
   - 上游源码：[rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin) · [rime-essay](https://github.com/rime/rime-essay) · [rime-prelude](https://github.com/rime/rime-prelude) · [librime](https://github.com/rime/librime)
   - 完整清单与修改说明：[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)
 - **用户可替换**：IME 运行时从本地目录加载词库，不静态嵌入二进制；用户目录中的同名文件优先于安装包内置文件，可直接编辑替换。

@@ -486,7 +486,7 @@ private func makeScreenRect(_ rect: NSRect, from client: IMKTextInput, allowZero
   // 只要 origin 已经落在某块屏幕内，就直接信任 —— **不要**再经 window.convertPoint
   // 转一次（那把屏幕坐标当窗口坐标，会把面板搬到错误位置）。同类实现也是直接用。
   //
-  // 实测对照（Electron/WorkBuddy，2026-10-20）：
+  // 实测对照（某 Electron 宿主，2026-10-20）：
   //   firstRect(caret)   → (0.0, 19474.9)  ← 文档坐标（行号×行高），必须丢弃
   //   attributes(idx: 0) → (2237, 229, 1×21) ← 真·屏幕坐标，正确锚点
   if NSScreen.screens.contains(where: { $0.frame.contains(rect.origin) }) {
