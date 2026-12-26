@@ -18,6 +18,7 @@
 | 平台 | 文件 | 来源 job |
 |------|------|----------|
 | macOS (Apple Silicon) | `DeskCap_<版本>_aarch64.dmg` | `DeskCap · macOS (dmg)` |
+| 完整性校验清单 | `SHA256SUMS.txt`（上述三端资产的 SHA-256） | `release` job 统一生成 |
 | macOS 输入法 | `DeskCapIME.zip`（解压得 `DeskCapIME.app`） | `DeskCapIME · macOS` |
 | Windows x64 | `DeskCap_<版本>_x64-setup.exe` | `DeskCap · Windows (nsis)` |
 
@@ -47,4 +48,6 @@ bash scripts/copy-mac-release.sh      # 复制到 releases/（本地用，不进
 INSTALL_TO_SYSTEM=1 bash macos-ime/scripts/build-and-install.sh   # 输入法
 ```
 
-**不要**把本地产物提交进仓库 —— CI 才是唯一分发构建入口。
+下载正式包后可执行 `shasum -a 256 -c SHA256SUMS.txt` 核对完整性。
+
+**不要**把本地产物提交进仓库 —— CI 是统一分发构建入口。

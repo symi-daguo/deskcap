@@ -57,7 +57,7 @@
 - **在线宣传页与界面预览**：[https://www.cnsymi.cn/deskcap/](https://www.cnsymi.cn/deskcap/)
   （源码在仓库 `docs/showcase/`，纯静态页面，无外部脚本与第三方统计）
 - **正式版**：[Releases](https://github.com/symi-daguo/deskcap/releases)
-  （打 tag 时由 CI 自动发布：macOS `.dmg` · Windows `-setup.exe` · 输入法 `DeskCapIME.zip`）
+  （打 tag 时由 CI 自动发布：macOS `.dmg` · Windows `-setup.exe` · 输入法 `DeskCapIME.zip` 与校验清单 `SHA256SUMS.txt`）
 - **最新提交的构建产物**：[Actions](https://github.com/symi-daguo/deskcap/actions)
   → 选一次成功的 run → 页面底部 `Artifacts` 下载（保留 30 天）
 
@@ -91,6 +91,20 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 下载 `DeskCap_<版本>_x64-setup.exe`，双击安装。SmartScreen 提示时选「更多信息 → 仍要运行」。
 状态与日志在 `%APPDATA%\DeskCap\logs\deskcap.log`（勿把 token 贴到公开处）。
 
+### 安装包完整性校验（SHA-256）
+
+`v1.0.7` 对应的安装包资产为 `DeskCap_1.0.7_aarch64.dmg`、`DeskCap_1.0.7_x64-setup.exe`、`DeskCapIME.zip`（内含 DeskCapIME 1.0.3），
+校验清单为同 Release 下的 [`SHA256SUMS.txt`](https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/SHA256SUMS.txt)。
+下载清单后与安装包放在同一目录执行：
+
+```bash
+# macOS / Linux（Linux 亦可用 sha256sum -c SHA256SUMS.txt）
+shasum -a 256 -c SHA256SUMS.txt
+
+# Windows PowerShell（对照 SHA256SUMS.txt 中的哈希值，不区分大小写）
+(Get-FileHash .\DeskCap_1.0.7_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+```
+
 ---
 
 ## 使用（API）
@@ -106,7 +120,7 @@ curl -H "Authorization: Bearer $(cat ~/Library/Application\ Support/DeskCap/agen
 | `GET /status` | Bearer | 运行状态（`state` / `mem_mb` / `mem_peak_mb` / 权限 / 采集计数 / `sessions_bytes`） |
 | `GET /events?limit=&since=` | Bearer | 最近文本事件增量（默认 50，上限 200） |
 | `GET /knowledge?limit=&since=` | Bearer | 最近内存环文本（约 80 条，`limit` 上限 500） |
-| `GET /knowledge/day/summary?date=YYYY-MM-DD` | Bearer | 当天聚合摘要（点击次数 / 应用排名 / 小时分布，无正文，智能体首选） |
+| `GET /knowledge/day/summary?date=YYYY-MM-DD` | Bearer | 当天聚合摘要（点击次数 / 应用排名 / 小时分布，无正文，建议优先读取） |
 | `GET /knowledge/day?date=YYYY-MM-DD&since=&limit=` | Bearer | 当天正文（仅 `typing` + `clipboard_*`，不含点击流；`limit` 上限 2000） |
 | `GET /days` | Bearer | 日账日期列表 |
 | `GET /config` | Bearer | 公开配置（**不返回 token**） |
@@ -152,7 +166,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 ├── THIRD-PARTY-NOTICES.md        # 第三方组件、来源与许可清单
 ├── SECURITY.md                   # 安全模型与数据流向核对表
 ├── .node-version                 # Node 基线 24（与 CI node-version 一致；>=24）
-└── .github/workflows/build.yml   # 唯一分发构建入口（macOS dmg / Windows nsis / IME zip）
+└── .github/workflows/build.yml   # 统一分发构建入口（macOS dmg / Windows nsis / IME zip）
 ```
 
 ## 技术栈
@@ -200,7 +214,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 | 磁盘 | 日账 + 会话常态 **~35 MB**（上限 1024 MB，`retention_days=14`，超限自动删最旧） |
 | 日志 | `deskcap.log` 单文件 2 MB rename 轮转（仅 `.1` 一份）；`ime.log` 512 KB rename 轮转（仅 `.1` 一份） |
 
-- 磁盘维护：`retention_days` / `max_disk_mb` 由**唯一后台线程** `deskcap-maint` 执行（启动 60 秒后首次、之后每 6 小时），
+- 磁盘维护：`retention_days` / `max_disk_mb` 由**单一后台维护线程** `deskcap-maint` 执行（启动 60 秒后首次、之后每 6 小时），
   日志可 `grep 'maintenance auto:'` 核对。
 - **1.0.5 修复输入线程延迟根因**：此前 `emit_typing_segment` 的兜底恢复仍在输入线程**同步**调用无界
   `recover_chinese_on_send`（两次 deep AX + sleep + OCR 子进程等待），绕过了 1.0.3 的 150ms 后台等待。
@@ -219,13 +233,13 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 | 方案 | 内核 | 特点 | 我们为何这样选 |
 |---|---|---|---|
-| 鼠须管 Squirrel | Rime | 最成熟、社区最大 | 设为主要对标；但无法把「上屏汉字」发给 DeskCap 日账 |
+| 鼠须管 Squirrel | Rime | Rime 官方 macOS 前端之一，社区维护时间较长 | 设为主要对标；但无法把「上屏汉字」发给 DeskCap 日账 |
 | fcitx5-macos | fcitx5 + Rime 插件 | 功能多、可配置强 | 同样无法接入日账，且进程更重 |
 | **DeskCapIME** | **librime** | IMK 原生前端 + `POST /ime/commit` | 保留 Rime 全部词库/方案能力，同时把上屏汉字写入本地日账 |
 
 - 输入法自身性能：`ime.log` 写入改**异步串行队列**（不在输入主线程做 open/write/close）；
   候选框定位**自适应探测**（同宿主连续 3 次 `firstRect` 失败后直接走 `attributes`，省 2 次跨进程 IPC）。
-- 大多数场景仍可直接用系统拼音（DeskCap 通过 EventTap + AX 采拼音）；要 100% 汉字精准时切到「DeskCap拼音」。
+- 大多数场景仍可直接用系统拼音（DeskCap 通过 EventTap + AX 采拼音）；希望直接获取上屏汉字（减少拼音猜测）时，可切换到「DeskCap拼音」。
 
 ### 语音输入的文字采集（1.0.6 起，不开麦克风、不跑 ASR 模型）
 
@@ -300,11 +314,24 @@ Win 改图标后需卸载 + 删除桌面旧快捷方式 + 重装。
 
 ## 开源合规与许可
 
-- 本项目自研代码以 **MIT** 许可发布（见 `LICENSE`）。
-- 其中 Rime 数据与运行时为 **LGPL-3.0**（`luna_pinyin.*`、`pinyin.yaml`、`essay.txt` 等），
-  必须随包分发其许可全文；完整第三方清单与 LGPL 合规措施见 `THIRD-PARTY-NOTICES.md`，许可原文在 `licenses/`。
-- 文档与代码均经过脱敏（无个人姓名、Team ID、内网地址、密钥、本机卷路径）；`licenses/` 含全部引用许可全文。
-- 安装包内 `Contents/Resources/` 已随附 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（满足 LGPL-3.0 / Unicode v3 / BSD-3 再分发条款）。
+**自研代码 MIT；Rime 词库 LGPL-3.0**（另含 Unicode License v3 释义数据、BSD-3-Clause / Apache-2.0 运行库，均按各自条款使用）。
+
+- **自研代码 MIT**：桌面采集端与输入法前端自研代码按 [LICENSE](LICENSE)（MIT License）发布，免费使用、修改与再分发需保留原始版权声明。
+- **Rime 词库 LGPL-3.0**：朙月拼音词典与方案（`luna_pinyin.dict.yaml` / `luna_pinyin.schema.yaml` / `pinyin.yaml`）、
+  语料 `essay.txt`、标点与符号 `punctuation.yaml` / `symbols.yaml` 来自 Rime 上游并遵循 **LGPL-3.0**；
+  派生方案 `deskcap_pinyin.schema.yaml` 按 **LGPL-3.0** 同许可分发。引擎 `librime` 本身为 **BSD-3-Clause**（未修改 `.dylib` 动态链接），
+  不能将 librime 与词库数据混为一谈。
+- **版权与许可声明（原样保留）**：词库源文件头部的原始署名与致谢信息未作删改，包括
+  `Rime Developers <rime-devel@googlegroups.com>`、方案作者 `佛振 <chen.sst@gmail.com>` 及上游文件内列出的 CC-CEDICT、AOSP PinyinIME、Chewing 等参考来源说明；
+  `librime` 版权为 `Copyright (c) 2014, RIME Developers`；候选英文释义补充数据版权为 `© Unicode, Inc.`（Unicode License v3）。
+  许可全文（含 `LGPL-3.0.txt` 与 `GPL-3.0.txt`）随仓库 [`licenses/`](licenses/) 与各安装包 `Contents/Resources/licenses/` 一并分发。
+- **完整源码入口（含 LGPL 对应源码）**：
+  - 本仓库词库与方案源文件（YAML / TXT 即源码）：[`macos-ime/rime-data/`](https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data)（`main` 最新见 [此处](https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data)）
+  - 词库与释义生成、打包脚本：[`macos-ime/scripts/`](https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts)
+  - 上游源码：[rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin) · [rime-essay](https://github.com/rime/rime-essay) · [rime-prelude](https://github.com/rime/rime-prelude) · [librime](https://github.com/rime/librime)
+  - 完整清单与修改说明：[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)
+- **用户可替换**：IME 运行时从本地目录加载词库，不静态嵌入二进制；用户目录中的同名文件优先于安装包内置文件，可直接编辑替换。
+- 文档与代码均经过脱敏（无个人姓名、Team ID、内网地址、密钥、本机卷路径）。
 
 ---
 

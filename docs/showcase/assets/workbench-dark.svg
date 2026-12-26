@@ -39,7 +39,7 @@
 <text x="938" y="414" font-family="'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="16" fill="#98a1b3" text-anchor="end">14:28:41</text>
 <text x="70" y="456" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">方案里的调光逻辑已经联调通过，开关面板、传感器和窗帘电机都能正常联动，周末可以放心安排</text>
 <text x="70" y="486" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#e7eaf0" text-anchor="start">进场调试。</text>
-<text x="70" y="512" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">输入法上屏汉字直采 · 不是拼音猜测 · 不重复记录</text>
+<text x="70" y="512" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" fill="#98a1b3" text-anchor="start">输入法上屏汉字直采 · 减少拼音猜测与重复</text>
 <rect x="52" y="542" width="904" height="150" rx="10" fill="#1d222d" stroke="#2a3040" stroke-width="1.2"/>
 <rect x="70" y="558" width="176.4" height="28" rx="14.0" fill="#98a1b3" fill-opacity="0.15"/>
 <text x="82" y="577.25" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="15" fill="#98a1b3" text-anchor="start" font-weight="600">键盘输入 · 代码编辑器</text>

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 /// Agent-facing HTTP API is **read-only**.
-/// Binds `0.0.0.0` so Hermes bots on the office LAN can pull with Bearer token.
+/// Binds `0.0.0.0` so LAN agents on the office network can pull with Bearer token.
 /// Start/stop/config/maintenance stay on Tauri UI commands so agents cannot mutate capture data.
 pub async fn serve(engine: Arc<CaptureEngine>) {
     let port = engine.config.read().agent_api_port;
@@ -24,7 +24,7 @@ pub async fn serve(engine: Arc<CaptureEngine>) {
         .route("/knowledge/day/summary", get(knowledge_day_summary))
         .route("/days", get(list_days))
         .route("/config", get(get_config_public))
-        // DeskCap IME companion only (Bearer). Not for Hermes agents to invent history.
+        // DeskCap IME companion only (Bearer). Not for external agents to invent history.
         .route("/ime/commit", post(ime_commit))
         .with_state(engine);
 
@@ -249,7 +249,7 @@ async fn knowledge(
         "recent_cap": 80,
         "note": "Recent in-memory ring only (~80). For full day history use /knowledge/day. Pass since=next_since for incremental sync.",
         "items": items,
-        "usage": "Read-only. Items are typing + clipboard_* with data.text. Deduplicate by wall_ts+type+app in agent DB. Redact secrets before storing. Agents must not modify DeskCap storage. Hermes bots: use this PC LAN IP + this user's Bearer token only."
+        "usage": "Read-only. Items are typing + clipboard_* with data.text. Deduplicate by wall_ts+type+app in agent DB. Redact secrets before storing. Agents must not modify DeskCap storage. Agents: use this PC LAN IP + this user's Bearer token only."
     });
     if let Some(obj) = body.as_object_mut() {
         for (k, v) in storage_flags().as_object().unwrap() {
@@ -343,7 +343,7 @@ async fn get_config_public(
         "bind": "0.0.0.0",
         "api_only": true,
         "privacy": privacy_meta(),
-        "note": "Token never returned. Mutations via DeskCap UI only. Hermes: http://<this-pc-lan-ip>:port + Bearer from Agent tab. Day ledger: typing+clicks+clipboard."
+        "note": "Token never returned. Mutations via DeskCap UI only. Agents: http://<this-pc-lan-ip>:port + Bearer from Agent tab. Day ledger: typing+clicks+clipboard."
     })))
 }
 

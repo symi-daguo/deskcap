@@ -223,6 +223,15 @@
   .trust-note{margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.09);font-size:12.5px;color:rgba(159,183,214,.78);display:flex;gap:9px;align-items:flex-start;line-height:1.75}
   .trust-note svg{width:16px;height:16px;flex:none;margin-top:3px;color:#5eead4}
 
+  .license-box{margin-top:22px;border:1px solid rgba(45,212,167,.25);border-radius:16px;padding:22px 24px;background:linear-gradient(135deg,rgba(45,212,167,.08),rgba(104,107,230,.06))}
+  .license-box h3{font-size:16px;font-weight:700;color:#fff;margin-bottom:8px}
+  .license-box h3 span{color:#5eead4}
+  .license-box p{font-size:13.5px;line-height:1.8;color:rgba(205,222,242,.84);margin:0}
+  .license-links{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px}
+  .license-links a{font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#d6fff1;text-decoration:none;transition:background .2s}
+  .license-links a:hover{background:rgba(45,212,167,.16)}
+  .dl-more code{font-family:var(--mono);font-size:12px;color:#a5f3dc;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:5px}
+
   /* Footer */
   .site-footer{background:#050810;color:rgba(190,205,232,.74);border-top:1px solid rgba(255,255,255,.07);padding:34px 0 32px}
   .footer-top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
@@ -542,7 +551,7 @@
         </article>
         <article class="feature">
           <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 4 3-4 3v-6Z"/></svg></div>
-          <h3>上屏汉字精准（Mac 输入法）</h3>
+          <h3>上屏汉字直采（Mac 输入法）</h3>
           <p>聊天软件在系统输入法下常只暴露拼音字母。切到 DeskCap拼音 可直接在上屏处拿到汉字写进日账，不靠拼音猜字；英文释词、词组优先、贴字跟随一样不少。</p>
         </article>
         <article class="feature">
@@ -610,7 +619,7 @@
         <div class="dl-card">
           <div class="dl-os"><strong>macOS 拼音输入法</strong><span class="dl-badge">DeskCapIME 1.0.3</span></div>
           <div class="dl-file">DeskCapIME.zip</div>
-          <p class="dl-desc">可选增强：解压得 DeskCapIME.app 放入输入法目录，需要汉字精准采集时装上它。</p>
+          <p class="dl-desc">可选增强：解压得 DeskCapIME.app 放入输入法目录，希望直接采集上屏汉字时装上它。</p>
           <div class="dl-meta">大小约 5.27 MB · 含 Rime 词库与许可全文</div>
           <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/DeskCapIME.zip">下载输入法 ZIP</a>
         </div>
@@ -622,7 +631,7 @@
           <a class="btn btn-secondary" href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/DeskCap_1.0.7_x64-setup.exe">下载 EXE 安装包</a>
         </div>
       </div>
-      <p class="dl-more">国内直连下载慢时，也可把链接放到你自己的加速工具中下载 · <a href="https://github.com/symi-daguo/deskcap/releases" target="_blank" rel="noopener">查看 GitHub Releases 完整版本列表</a></p>
+      <p class="dl-more"><a href="https://github.com/symi-daguo/deskcap/releases/download/v1.0.7/SHA256SUMS.txt" target="_blank" rel="noopener">下载 SHA256SUMS.txt 校验清单</a>（与安装包放同一目录后执行 <code>shasum -a 256 -c SHA256SUMS.txt</code> 核对） · <a href="https://github.com/symi-daguo/deskcap/releases" target="_blank" rel="noopener">查看 GitHub Releases 完整版本列表</a></p>
 
       <div class="start-grid">
         <div class="terminal">
@@ -677,6 +686,22 @@ pnpm tauri build --bundles dmg
 bash macos-ime/scripts/build-and-install.sh</pre>
       </details>
 
+      <div class="license-box" id="license">
+        <h3>开源许可与源码入口：<span>自研代码 MIT；Rime 词库 LGPL-3.0</span></h3>
+        <p>自研代码按 MIT License 发布（保留版权声明即可免费使用与二次开发）；Rime 词库与方案数据（朙月拼音 <code>luna_pinyin</code>、八股文语料 <code>rime-essay</code>、基础配置 <code>rime-prelude</code> 及派生方案 <code>deskcap_pinyin.schema.yaml</code>）按 GNU LGPL-3.0 分发；librime 以未修改动态库（.dylib）形式运行时加载（BSD-3-Clause）。</p>
+        <p style="margin-top:8px">版权与许可声明：文件头部署名 <b>Rime Developers</b>（&lt;rime-devel@googlegroups.com&gt;）、方案作者 <b>佛振</b> 等原始信息随源文件原样保留；librime 版权 <code>Copyright (c) 2014, RIME Developers</code>；Unicode 释义数据 © Unicode, Inc.。安装包 <code>Contents/Resources/</code> 内已随附 <code>LICENSE</code>、<code>LGPL-3.0.txt</code>、<code>GPL-3.0.txt</code>、<code>THIRD-PARTY-NOTICES.md</code> 及全部许可全文，用户可在本地直接修改或替换词库文件。</p>
+        <div class="license-links">
+          <a href="https://github.com/symi-daguo/deskcap/blob/main/LICENSE" target="_blank" rel="noopener">MIT LICENSE</a>
+          <a href="https://github.com/symi-daguo/deskcap/blob/main/licenses/LGPL-3.0.txt" target="_blank" rel="noopener">LGPL-3.0 全文</a>
+          <a href="https://github.com/symi-daguo/deskcap/blob/main/licenses/GPL-3.0.txt" target="_blank" rel="noopener">GPL-3.0 全文</a>
+          <a href="https://github.com/symi-daguo/deskcap/blob/main/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">第三方许可与版权明细</a>
+          <a href="https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data" target="_blank" rel="noopener">词库与方案源码入口（v1.0.7）</a>
+          <a href="https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts" target="_blank" rel="noopener">构建与生成脚本</a>
+          <a href="https://github.com/rime/rime-luna-pinyin" target="_blank" rel="noopener">上游 rime-luna-pinyin</a>
+          <a href="https://github.com/rime/librime" target="_blank" rel="noopener">上游 librime</a>
+        </div>
+      </div>
+
       <p class="trust-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="M12 8v5M12 16.5v.5"/></svg>
         <span>本页界面预览均按真实界面组件绘制并使用虚构演示数据，不含任何真实采集内容。输入法放行命令示例：<code>xattr -cr "/Library/Input Methods/DeskCapIME.app"</code>。第三方组件与词库遵循各自开源许可（许可全文已随安装包分发）。</span>
@@ -689,23 +714,21 @@ bash macos-ime/scripts/build-and-install.sh</pre>
   <div class="wrap">
     <div class="footer-top">
       <div class="footer-brand">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="3.5" width="16" height="2.4" rx="1.2"/><rect x="5.5" y="8.5" width="13" height="2.4" rx="1.2"/><rect x="5.5" y="13.5" width="13" height="2.4" rx="1.2"/><rect x="4" y="18.5" width="16" height="2.4" rx="1.2"/></svg></span>
-        <span>DeskCap <small>SYMI 亖米 · 本机办公采集与拼音输入法</small></span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3.5" width="16" height="2.4" rx="1.2"/><rect x="5.5" y="8.5" width="13" height="2.4" rx="1.2"/><rect x="5.5" y="13.5" width="13" height="2.4" rx="1.2"/><rect x="4" y="18.5" width="16" height="2.4" rx="1.2"/></svg></span>
+        <span>DeskCap <small>本机办公采集与拼音输入法</small></span>
       </div>
       <nav class="footer-links" aria-label="页脚链接">
         <a href="https://github.com/symi-daguo/deskcap" target="_blank" rel="noopener">GitHub 仓库</a>
         <a href="https://github.com/symi-daguo/deskcap/releases" target="_blank" rel="noopener">版本下载</a>
-        <a href="https://github.com/symi-daguo/deskcap/blob/main/skills/deskcap/SKILL.md" target="_blank" rel="noopener">Agent Skill</a>
+        <a href="#license">许可与源码</a>
         <a href="https://github.com/symi-daguo/deskcap/issues" target="_blank" rel="noopener">问题反馈</a>
         <a href="#top">返回顶部</a>
       </nav>
     </div>
-    <div class="footer-base">
-      <div class="footer-meta-row">
-        <span>© 2026 南京肆米科技有限公司 · DeskCap 自研代码 MIT License（免费开源使用） · 第三方商标归各自权利人所有</span>
-        <span><a href="https://www.cnsymi.cn/" target="_blank" rel="noopener">SYMI 亖米官网</a> · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">苏ICP备2023018707号-5A</a></span>
-      </div>
-      <span>本项目为独立开源软件，与微信、企业微信、Apple、Microsoft、Rime 等厂商或社区无隶属、代理或官方背书关系。请在获得授权的设备与场景中合规使用，尊重同事与他人的隐私与知情权益。</span>
+    <div class="footer-base" style="text-align:center;align-items:center">
+      <span>© 2026 DeskCap contributors · 自研代码 MIT；Rime 词库 LGPL-3.0 · <a href="https://github.com/symi-daguo/deskcap/blob/main/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">许可与版权声明</a></span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">苏ICP备2023018707号-5A</a>
+      <span style="opacity:.8">第三方平台与产品名称（如微信、企业微信、macOS、Windows、Rime 等）商标归各自权利人所有，本项目与相关厂商或社区无隶属、代理或官方背书关系。请在获得授权的设备与场景中合规使用，尊重他人隐私。</span>
     </div>
   </div>
 </footer>

@@ -226,6 +226,15 @@ jobs:
       - name: List artifacts
         run: find dist -type f | sort
 
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          : > SHA256SUMS.txt
+          while IFS= read -r -d '' f; do
+            printf '%s  %s\n' "$(sha256sum "$f" | awk '{print $1}')" "$(basename "$f")" >> SHA256SUMS.txt
+          done < <(find dist -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.zip' \) -print0 | sort -z)
+          cat SHA256SUMS.txt
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
@@ -235,6 +244,7 @@ jobs:
             dist/DeskCap-macOS/*.dmg
             dist/DeskCap-Windows/*.exe
             dist/DeskCapIME-macOS/*.zip
+            SHA256SUMS.txt
           body: |
             ## 安装
 
@@ -243,6 +253,15 @@ jobs:
             | macOS (Apple Silicon) | `DeskCap_*_aarch64.dmg` | 桌面端 |
             | macOS 输入法 | `DeskCapIME.zip` | 解压后放到 `/Library/Input Methods/`，或自行构建 |
             | Windows x64 | `DeskCap_*_x64-setup.exe` | 桌面端（仅采集，无输入法） |
+            | 校验清单 | `SHA256SUMS.txt` | 上述三个安装包的 SHA-256 校验值 |
+
+            ## 完整性校验
+
+            将 `SHA256SUMS.txt` 与安装包放在同一目录后执行：
+
+            ```bash
+            shasum -a 256 -c SHA256SUMS.txt   # macOS（Linux 可用 sha256sum -c SHA256SUMS.txt）
+            ```
 
             **签名状态**：CI 自动检测仓库 Secrets —— 配置了 `APPLE_CERTIFICATE_P12` 等 5 项 Apple 凭据时，
             产出 **Developer ID 签名 + Apple 公证 + stapler 票据**（双击即装）；
@@ -251,3 +270,7 @@ jobs:
 
             **数据只存本地**：不上传云端，局域网 Agent 读取需 Bearer 令牌。
             详见 `SECURITY.md`。
+
+            **开源许可与源码**：自研代码 MIT；Rime 词库 LGPL-3.0。
+            版权与许可声明、对应源码目录与上游源码链接见
+            `THIRD-PARTY-NOTICES.md` 与 https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data 。

@@ -1,7 +1,7 @@
 # Security
 
 DeskCap stores capture data **on the employee PC** and does **not** upload to any cloud.
-Office Hermes bots may pull **read-only** over the LAN using each user’s own Bearer token.
+LAN Agents may pull **read-only** over the LAN using each user’s own Bearer token.
 
 ## Guarantees (product)
 
@@ -12,7 +12,7 @@ Office Hermes bots may pull **read-only** over the LAN using each user’s own B
 | `/health` | Public; capability flags only — **no token, no event payloads** |
 | Storage | JSONL under local data dir (`0700` / files `0600` on Unix) |
 | Cloud | No telemetry, no analytics, no remote sync in this binary (`local_only` / `cloud_upload: false`) |
-| Isolation | One DeskCap install = one token; give token only to **that employee’s** Hermes bot |
+| Isolation | One DeskCap install = one token; give token only to **that employee’s** Agent |
 | Payment | Locked app + window-title rules always skip capture (cannot be disabled) |
 | Fonts / CDN | UI uses system fonts; no Google Fonts or third-party asset fetches |
 | IME 译词 | 候选译词表**纯本地**（bundle + `~/Library/Application Support/DeskCap/rime/`），不联网、不外传；查词只做本地字典查表 |
@@ -30,7 +30,7 @@ Office Hermes bots may pull **read-only** over the LAN using each user’s own B
 | 支付 / 密码窗 | 不采集（锁定规则不可关） | — | `config.rs`（`is_excluded_path`） |
 | 日备份 | `~/Library/Application Support/DeskCap/backups/deskcap-<day>.jsonl`（0600，≤32 MB/天，随 retention 清理） | 否 | `maintenance.rs` |
 
-## Agent API (Hermes / LAN)
+## Agent API (LAN)
 
 ```bash
 # On the capture PC — discover LAN base from UI Agent tab, or:
@@ -75,7 +75,7 @@ Treat keystroke logs as sensitive. Rotate the API token from the DeskCap UI afte
 
 请**不要**用公开 issue 报告安全漏洞。
 
-- **首选**：通过 GitHub 私有漏洞报告提交
+- **推荐方式**：通过 GitHub 私有漏洞报告提交
   （仓库页 → `Security` 标签 → `Report a vulnerability`），
   报告内容只有维护者可见，修复后才会公开讨论。
 - **报告内容请包含**：复现步骤、受影响版本（DeskCap / DeskCapIME）、影响面

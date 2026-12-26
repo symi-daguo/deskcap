@@ -37,14 +37,14 @@ pub struct SessionStatus {
     /// Loopback URL (always available on the capture PC).
     #[serde(default)]
     pub agent_api_loopback: String,
-    /// Detected LAN IPv4 for Hermes bots (`None` if offline / undetectable).
+    /// Detected LAN IPv4 for LAN agents (`None` if offline / undetectable).
     #[serde(default)]
     pub agent_api_lan_ip: Option<String>,
     /// Bind address of the Agent API (`0.0.0.0` = LAN).
     #[serde(default)]
     pub agent_api_bind: String,
     pub agent_api_auth: String,
-    /// No cloud upload; data stays on this PC (Hermes may pull over LAN with token).
+    /// No cloud upload; data stays on this PC (agents may pull over LAN with token).
     pub local_only: bool,
     /// Agent API accepts LAN connections (Bearer required).
     #[serde(default)]

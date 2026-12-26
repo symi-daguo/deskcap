@@ -1270,7 +1270,7 @@ export default function App() {
                 </button>
               </div>
               <p>
-                局域网（给 Hermes bot） <code>{status.agent_api}</code>
+                局域网（给智能体） <code>{status.agent_api}</code>
                 {status.agent_api_loopback ? (
                   <>
                     {" "}
@@ -1283,7 +1283,7 @@ export default function App() {
               <p className="tiny muted">
                 Token = <code>dc_</code> + UUID v4；只给<strong>自己的</strong> bot。轮换后旧 Token
                 立即失效。敏感路由必须 <code>Authorization: Bearer …</code>。
-                若 Hermes 连不上：放行入站 TCP {config.agent_api_port || 8765}
+                若智能体连不上：放行入站 TCP {config.agent_api_port || 8765}
                 （macOS 防火墙 / Windows 防火墙 / Linux ufw）。
               </p>
               {skillOpen ? <pre className="skill-doc">{deskcapSkillMd}</pre> : null}
@@ -1295,7 +1295,7 @@ export default function App() {
                 <ul>
                   <li>Agent 只能 GET，不能改写采集库</li>
                   <li>启停 / 导出样本 / 配置仅 DeskCap 界面（无导入）</li>
-                  <li>无云上传；Hermes 用局域网 IP + 每人自管 Token 拉取</li>
+                  <li>无云上传；智能体用局域网 IP + 每人自管 Token 拉取</li>
                 </ul>
               </article>
               <article className="principle">

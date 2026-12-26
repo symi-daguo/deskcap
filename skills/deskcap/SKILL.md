@@ -11,7 +11,7 @@ Customers do not need a separate `SKILL.md` file.
 |------|--------|
 | Read-only | Never write/delete/patch DeskCap storage |
 | No cloud | `local_only` / `cloud_upload: false` — data stays on the capture PC |
-| LAN OK | API binds `0.0.0.0:8765`；Hermes uses `http://<employee-lan-ip>:8765` + **that user's** Bearer |
+| LAN OK | API binds `0.0.0.0:8765`；Agents use `http://<employee-lan-ip>:8765` + **that user's** Bearer |
 | Mutations | 采集端对 Agent 纯只读（启停/配置/导出只在 UI）；`/ime/commit` 仅限本机 loopback，LAN 调用一律 403 |
 | API-only | **只允许经 HTTP API（Bearer）调用**；禁止读取本机 `days/`、`sessions/`、`logs/` 等文件 |
 | Redaction | API 响应自带 `privacy` 字段（`redaction: secrets+pii_v1` 与规则清单），内容已过密钥+PII 脱敏；Agent 入库前**仍需二次脱敏**（见下） |
@@ -79,7 +79,7 @@ def second_pass_redact(text: str) -> str:
 ```
 > 把脱敏后的文本写入你自己的 Agent DB；**不要把原生日账文本、Bearer token、内网 IP 贴到公开群或外部接口**。
 
-## Auth（Hermes 局域网）
+## Auth（局域网 Agent）
 
 ```bash
 # Token on the capture PC (or store once in the employee's bot secrets)
@@ -91,7 +91,7 @@ TOKEN=$(Get-Content "$env:APPDATA\DeskCap\agent.token" -Raw).Trim()
 TOKEN=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/DeskCap/agent.token")
 
 AUTH="Authorization: Bearer $TOKEN"
-# From Hermes host — use the employee PC LAN IP (DeskCap Agent tab /status.agent_api)
+# From Agent host — use the employee PC LAN IP (DeskCap Agent tab /status.agent_api)
 BASE=http://192.168.x.x:8765
 # On the capture PC itself you may also use:
 # BASE=http://127.0.0.1:8765
@@ -330,13 +330,13 @@ macOS 权限（输入监控 / 辅助功能）仅 macOS 需要，Windows 界面�
 | Mac + **DeskCap拼音**（IME 1.0.3） | `insertText` → `/ime/commit`；候选跟插入点；可选候选译词（默认关）；激活时不双记 EventTap 拼音 |
 | Win 其它 Win32 应用 | 英文：VK；中文：UIA **仅 LCP 增量**（与 Mac 分段一致） |
 | Win 某些 Electron 编辑器 / Chrome / 某些 Electron 编辑器 / WebView2 | **不承诺**与 Mac 同级。Win 验收勿以 某些 Electron 编辑器 为门禁（见 `docs/windows-capture.md`） |
-| Mac 任意应用（含 某些 Electron 编辑器） | EventTap 全局可用 + AX；汉字精准靠 DeskCap拼音 |
+| Mac 任意应用（含 某些 Electron 编辑器） | EventTap 全局可用 + AX；上屏汉字直采用 DeskCap拼音 |
 
 详见 `docs/ime-capture.md`、`docs/windows-capture.md`。解读规则见上文「Agent：拼音 / 英文 / 错字解读」。
 
 ### Windows 排障：导出日志给研发
 
-API 监听 **`0.0.0.0:8765`**（局域网可达）。Hermes 用员工 LAN IP + 该员工 token。排障日志仍在 **DeskCap 所在电脑**；**勿**贴 token。
+API 监听 **`0.0.0.0:8765`**（局域网可达）。Agent 用员工 LAN IP + 该员工 token。排障日志仍在 **DeskCap 所在电脑**；**勿**贴 token。
 
 #### 1) 单实例（现行）
 

@@ -66,5 +66,5 @@ src-tauri/icons/android/
 src-tauri/icons/Square*.png
 src-tauri/icons/StoreLogo.png
 
-# WorkBuddy local session state (not part of project)
+# Local agent session state (not part of project)
 .workbuddy/

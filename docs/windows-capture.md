@@ -2,7 +2,7 @@
 
 本文记录 Win 上键鼠 / 中文 IME / 某些 Electron 编辑器 的真实行为与排障，避免与 macOS 混为一谈。
 
-Agent API（全平台）：绑定 `0.0.0.0:8765`，Hermes 可用局域网 IP + Bearer；防火墙需放行 8765。见 `SECURITY.md`。
+Agent API（全平台）：绑定 `0.0.0.0:8765`，智能体（Agent）可用局域网 IP + Bearer；防火墙需放行 8765。见 `SECURITY.md`。
 
 ## 「跳过」是什么
 

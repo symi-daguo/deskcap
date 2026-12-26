@@ -5,7 +5,9 @@ DeskCap（含 `DeskCap.app` 与 macOS 输入法 `DeskCapIME.app`）是**开源�
 项目**分发并使用**下列第三方开源组件；每个组件按其自身许可条款使用，
 本项目不对其重新授权。其中 Rime 数据与派生方案 YAML 为 **LGPL-3.0**（见 §2）。
 
-> 更新日期：2026-12-25 · 适用版本：DeskCap **1.0.7** / DeskCapIME **1.0.3**
+> 更新日期：2026-12-26（补充版权署名明细与固定版本源码入口） · 适用版本：DeskCap **1.0.7** / DeskCapIME **1.0.3**
+>
+> **许可口径**：自研代码 MIT；Rime 词库 LGPL-3.0。
 > 许可全文见仓库 `licenses/` 目录；安装包内随附于 **`Contents/Resources/licenses/`**（另附 `LICENSE` 与本文件）。
 >
 > **随包许可合规（1.0.5 补齐）**：LGPL-3.0（GPL-3.0 引用文本）、Unicode License v3、BSD-3-Clause、Apache-2.0
@@ -51,6 +53,32 @@ OpenCC 1.4.2、LevelDB 1.23。
    （LGPL v3 以 GPL v3 为基础，需同时提供）。
 4. **列出修改**：除上表标注"派生"的 `deskcap_pinyin.schema.yaml` 外，
    其余 LGPL 文件均为**原样分发**，未作修改。
+
+### 原始版权署名与致谢（均随源文件原样保留）
+
+上游 `LICENSE` 为 GNU LGPL v3 全文（许可文本本身 `Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>`）。
+项目文件的著作权署名体现在各源文件头部与上游仓库信息中，本项目原样保留未删改：
+
+- **朙月拼音方案与词典**（`luna_pinyin.*`、`pinyin.yaml`）：文件头部署名 **`Rime Developers <rime-devel@googlegroups.com>`**；
+  `luna_pinyin.schema.yaml` 的 `author` 字段具名 **`佛振 <chen.sst@gmail.com>`**（方案版本 `0.31`，词典版本 `2024.02.10`）。
+  `luna_pinyin.dict.yaml` 头部保留的上游致谢来源一并保留：CC-CEDICT、Android open source project（PinyinIME）、
+  Chewing（新酷音）、三拼簡繁詞庫 0.9、opencc、萌典等。
+- **八股文语料**（`essay.txt`）：Rime 默认词汇表，上游项目 [rime/rime-essay](https://github.com/rime/rime-essay) 由 **Rime Developers / Rime 社区**维护，授权 LGPL-3.0。
+- **标点与符号**（`punctuation.yaml`、`symbols.yaml`）：Rime 基础配置，上游项目 [rime/rime-prelude](https://github.com/rime/rime-prelude) 由 **Rime Developers / Rime 社区**维护，授权 LGPL-3.0。
+- **派生方案**（`deskcap_pinyin.schema.yaml`）：基于上述 LGPL 方案与规则模板组合，版权归 DeskCap Contributors 与上游原方案作者，整体按 **LGPL-3.0** 提供。
+
+### 对应源码入口（可直接获取的固定版本地址）
+
+- 本仓库词库与方案源文件（对应 `v1.0.7` 发布版本）：
+  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data
+  （`main` 持续更新入口：https://github.com/symi-daguo/deskcap/tree/main/macos-ime/rime-data ）
+- 词库、英文释义生成与打包脚本（对应 `v1.0.7`）：
+  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts
+- 上游源码仓库：
+  - rime-luna-pinyin：https://github.com/rime/rime-luna-pinyin
+  - rime-essay：https://github.com/rime/rime-essay
+  - rime-prelude：https://github.com/rime/rime-prelude
+  - librime（BSD-3-Clause 动态库源码）：https://github.com/rime/librime
 
 ### 不属于 LGPL 的自有文件
 
@@ -106,9 +134,11 @@ uuid 1.30.0 · thiserror 2.0.24 · serde 1.0.230 · serde_json 1.0.157 · chrono
 - **无** Google Fonts / CDN 资源（UI 仅用系统字体）
 - **无** `IMKCandidates`（系统类，非第三方）
 
-## 5. 联系
+## 5. 源码入口与联系
 
-许可疑问 / 源码索取（LGPL 相关的对应源码）：DeskCap Contributors
-（GitHub: [symi-daguo](https://github.com/symi-daguo)）。
-LGPL 组件的"对应源码"即上述上游仓库 + 本仓库中标注为 LGPL 的文件本身
-（YAML 即源码）。
+- **项目源码总入口**：https://github.com/symi-daguo/deskcap
+- **Rime 词库对应源码（v1.0.7 固定版本）**：https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/rime-data
+  （Rime 词库与方案的"对应源码"即上述 YAML / TXT 源文件本身，可直接编辑、修改并在本地重新加载；派生文件的生成/构建脚本见
+  https://github.com/symi-daguo/deskcap/tree/v1.0.7/macos-ime/scripts ）。
+- 许可疑问可通过 GitHub Issues 联系 DeskCap Contributors：
+  https://github.com/symi-daguo/deskcap/issues

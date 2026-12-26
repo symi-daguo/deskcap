@@ -10,7 +10,7 @@ const LAN_IP_TTL: Duration = Duration::from_secs(30);
 
 static LAN_IP_CACHE: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
 
-/// Prefer a routable IPv4 for Hermes bots on the office LAN.
+/// Prefer a routable IPv4 for LAN agents on the office network.
 /// Uses a UDP connect trick (no packets need to leave) so it works without
 /// enumerating interfaces — same behavior on macOS, Windows, and Linux.
 pub fn primary_lan_ipv4() -> Option<String> {

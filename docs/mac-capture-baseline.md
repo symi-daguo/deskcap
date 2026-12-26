@@ -19,9 +19,9 @@ Write path: buffered flush (~0.4–0.5s); flush on stop / quit / Agent read of t
 
 | App | typing segs | CJK % | Notes |
 |-----|-------------|-------|--------|
-| WorkBuddy / Hermes | 438 / 12 | ~96%+ | Good |
-| 访达 / 多数系统 UI | 140 | ~94%+ | Good |
-| 某些 Electron 编辑器 | 112 | ~91% | AX committed Chinese works well |
+| 桌面 AI 客户端（2 款样本） | 438 / 12 | ~96% | 以汉字为主 |
+| 访达 / 多数系统 UI | 140 | ~94% | 以汉字为主 |
+| 某些 Electron 编辑器 | 112 | ~91% | AX 已上屏汉字可正常读取 |
 | WPS Office | 37 | ~65% | Mixed |
 | Google Chrome | 26 | ~15% | Mixed page + IME |
 | **微信** | **86** | **~3%** | Events captured; almost only pinyin Latin (expected) |
@@ -31,7 +31,7 @@ Write path: buffered flush (~0.4–0.5s); flush on stop / quit / Agent read of t
 
 - **Default path stays EventTap + AX** — no forced IME change.
 - Apps where AX sees the composer → Chinese is already captured.
-- WeChat (and similar) → keep pinyin pipeline + Agent time-window decode; not 100% Chinese.
+- WeChat (and similar) → keep pinyin pipeline + Agent time-window decode; 以拼音拉丁为主而非汉字。
 - **1.0.17:** on Enter/click in WeChat, try deep AX then **send-time Vision OCR** of the composer strip (`ocr_commit`). Not always-on. If OCR/AX miss, still pinyin.
 - **1.0.0 + IME 1.0.0（历史：1.0.19 + IME 0.6.29）:** optional DeskCap拼音 (`/ime/commit`) when user switches input source; default stays EventTap+AX (no forced switch). Candidate bar under caret. Menu icon =「亖」(macOS 27). Workbench lists size pages from container height. Enable/Add sheet still flaky — see `docs/ime-capture.md`.
 - **IME now 1.0.0** (same product;采集路径 `/ime/commit` + `ime-active` 去重不变). 变化在候选框 placement、排序,以及**新增候选译词**(默认关闭),见 `docs/mac-ops.md`。
